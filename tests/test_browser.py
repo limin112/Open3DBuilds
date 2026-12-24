@@ -22,11 +22,10 @@ sync_api = pytest.importorskip("playwright.sync_api")
 CJK = re.compile("[\u3400-\u9fff]")
 BROWSER = os.environ.get("TEST_BROWSER", "chromium")
 PLAIN = BROWSER == "chromium" and (sys.platform != "darwin" or os.environ.get("TEST_GPU") == "none")
-GPU = (
-    ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
-    if PLAIN
-    else ["--use-angle=metal", "--enable-gpu"]
-)
+GPU = ["--use-angle=metal", "--enable-gpu"]
+if PLAIN:
+    GPU = ["--enable-unsafe-swiftshader", *(["--disable-gpu"] if sys.platform == "darwin" else [])]
+SLOW = 3 if PLAIN else 1
 
 
 @pytest.fixture(scope="module")
@@ -72,7 +71,7 @@ def visit(browser):
         size = {"width": 1280, "height": 800}
         options = {"viewport": size, "accept_downloads": True, "locale": "en-US", **options}
         context = browser.new_context(**options)
-        context.set_default_timeout(45000 if PLAIN else 15000)
+        context.set_default_timeout(15000 * SLOW)
         contexts.append(context)
         if script:
             context.add_init_script(script)
@@ -87,11 +86,14 @@ def visit(browser):
     assert problems == []
 
 
+def wait(page, condition, seconds=15, **more):
+    """Look twenty times a second. The browser itself would look once per picture, and a slow one draws few."""
+    page.wait_for_function(condition, timeout=seconds * SLOW * 1000, polling=50, **more)
+
+
 def idle(page):
     """All events are shown and no animation runs. A design of 36 operations plays for about 18 s."""
-    page.wait_for_function(
-        "() => started && !queue.length && !pumping && !state.run", timeout=40000, polling=50
-    )
+    wait(page, "() => started && !queue.length && !pumping && !state.run", 40)
 
 
 def spot(page, part, point):
@@ -149,11 +151,11 @@ def test_watch_a_design_grow(desk, visit):
     page.evaluate("send('Longer', { id: 'hook', point: [0, 0, 16], normal: [0, 0, 1] })")
     page.locator("#pins button").wait_for()
     page.locator(".chips button").first.click()
-    page.wait_for_function("() => state.cursor === 0 && !world.parts.get('hook')?.group.visible")
+    wait(page, "() => state.cursor === 0 && !world.parts.get('hook')?.group.visible")
     assert page.locator("#state").inner_text() == "Looking back"
     page.locator("#pins button").wait_for(state="hidden")
     page.locator("#timeline .live").click()
-    page.wait_for_function("() => state.cursor === null && world.parts.get('hook')?.group.visible")
+    wait(page, "() => state.cursor === null && world.parts.get('hook')?.group.visible")
     page.locator("#pins button").wait_for()
 
 
@@ -187,7 +189,7 @@ def test_point_at_a_part_and_get_an_answer(desk, visit):
     desk("step")
     idle(page)
     waiting = desk.start("notes", "--wait", 20)
-    page.wait_for_function("() => state.listening")
+    wait(page, "() => state.listening")
     assert "waiting for your notes" in page.locator("#state").inner_text()
     page.mouse.click(*spot(page, "plate", [12, 0, 4]))
     assert beside(page, *spot(page, "plate", [12, 0, 4]))
@@ -197,7 +199,7 @@ def test_point_at_a_part_and_get_an_answer(desk, visit):
     page.keyboard.type("Add a lip here")
     page.keyboard.press("Enter")
     page.locator("#spot").wait_for(state="hidden")
-    (note,) = json.loads(waiting.communicate(timeout=20)[0])["notes"]
+    (note,) = json.loads(waiting.communicate(timeout=20 * SLOW)[0])["notes"]
     assert (note["part"], note["label"], note["text"]) == ("plate", "Plate", "Add a lip here")
     assert note["point"] == pytest.approx([12, 0, 4], abs=0.3) and note["normal"] == [0, 0, 1]
     assert page.locator("#pins button").count() == 1
@@ -220,7 +222,7 @@ def test_change_a_parameter_on_the_canvas(desk, visit):
     slider.focus()
     for _ in range(5):
         page.keyboard.press("ArrowRight")
-    page.wait_for_function("() => state.params.wall.value === 4.5 && !state.run", timeout=30000)
+    wait(page, "() => state.params.wall.value === 4.5 && !state.run", 30)
     idle(page)
     assert "× 4.5 mm" in page.locator("#left li.done").inner_text()
     notes = desk("notes")["notes"]
@@ -236,14 +238,14 @@ def test_publish_plates_and_download(desk, visit):
     page = visit(address)
     # The first visit plays the whole build. The button shows how much is left and skips it.
     page.locator("#timeline .live", has_text=re.compile(r"\+\d")).click()
-    page.wait_for_function("() => started && !queue.length && !pumping && !instant", timeout=4000)
+    wait(page, "() => started && !queue.length && !pumping && !instant", 4)
     # On a busy computer the engine leaves out some of the 43 operations.
     assert page.locator(".chips button").count() == page.evaluate("state.frames.length") > 9
     assert page.evaluate("[...world.parts.values()].every((p) => p.mesh)")
     assert page.locator("#timeline .live.on").inner_text() == "Latest"
     assert page.locator("#left li.planned").inner_text().startswith("A crank")
     page.locator('[data-act="build"]').click()
-    page.wait_for_function("() => state.release && !state.run", timeout=60000)
+    wait(page, "() => state.release && !state.run", 60)
     idle(page)
     assert page.locator("#left li.planned").count() == 0, "the design is complete without it"
     with page.expect_download() as download:
@@ -253,9 +255,9 @@ def test_publish_plates_and_download(desk, visit):
     page.locator('[data-act="view:plates"]').click()
     page.locator("#measure", has_text="Any listed printer").wait_for()
     page.locator('[data-act="view:assembly"]').click()
-    page.wait_for_function("() => !world.plates")
+    wait(page, "() => !world.plates")
     page.locator('#trial [data-act="swing"]').click()
-    page.wait_for_function("() => world.travel > 0.02")
+    wait(page, "() => world.travel > 0.02")
     page.locator('#trial [data-act="swing"]').click()
 
 
@@ -326,12 +328,12 @@ def test_the_page_says_what_the_agent_does(desk, visit):
     told("Designing the hook")
     assert "Designing the hook" in page.locator("#now").inner_text()
     clock = "document.querySelector('#state time').textContent"
-    page.wait_for_function(f"(before) => {clock} !== before", arg=page.evaluate(clock))
+    wait(page, f"(before) => {clock} !== before", arg=page.evaluate(clock))
 
     # Commands that draw nothing are named as well.
     trial = desk.start("try", "--limits")
     told("Designing the hook", "Trying something")
-    trial.communicate(timeout=60)
+    trial.communicate(timeout=60 * SLOW)
     page.locator("#state", has_text="Trying something").wait_for(state="detached")
     desk("look")
     told("Designing the hook", "Checking a picture")
@@ -350,7 +352,7 @@ def test_the_page_says_what_the_agent_does(desk, visit):
     told("No sign of the agent for 6 min")
     waiting = desk.start("notes", "--wait", 2)
     told("The agent is waiting for your notes")
-    waiting.communicate(timeout=20)
+    waiting.communicate(timeout=20 * SLOW)
     told("The agent has left", "Tell the agent where you talk to it")
     desk("say", "Back again")
     told("Looking up the head of an M4 screw")
@@ -362,7 +364,7 @@ def test_a_failed_publish_goes_to_the_agent(desk, visit):
     desk("step")
     idle(page)
     page.locator('[data-act="build"]').click()
-    page.locator("#feed .bubble", has_text="Publishing failed").wait_for(timeout=60000)
+    page.locator("#feed .bubble", has_text="Publishing failed").wait_for(timeout=60000 * SLOW)
     page.locator("#state", has_text="Publishing failed").wait_for()
     assert "Unknown part in step: lid" in desk("notes")["notes"][0]["text"]
     page.locator("#state", has_text="Repairing it").wait_for()
@@ -370,11 +372,14 @@ def test_a_failed_publish_goes_to_the_agent(desk, visit):
 
 def test_an_open_page_follows_an_update_of_the_skill(desk, visit):
     page = visit(desk("open", "--no-browser", "--title", "Wall hook")["canvas"])
-    page.wait_for_function("() => state.page.length === 12")
+    wait(page, "() => state.page.length === 12")
     page.evaluate("() => { state.page = 'older'; window.stale = true }")
     desk("close")
     desk("open", "--no-browser")
-    page.wait_for_function("() => !window.stale && started && state.page.length === 12")
+    wait(
+        page,
+        "() => !window.stale && typeof started !== 'undefined' && started && state.page.length === 12",
+    )
     visit.problems.clear()  # the browser reports the lost connection
 
 
@@ -387,7 +392,7 @@ def test_come_back_later(desk, visit):
     idle(page)
     assert page.locator(".chips button").count() == 3
     page.reload()
-    page.wait_for_function("() => started && state.frames.length === 3 && !queue.length")
+    wait(page, "() => started && state.frames.length === 3 && !queue.length")
     desk("close")
     page.locator("#state", has_text="Canvas disconnected").wait_for()
     visit.problems.clear()  # the browser reports the lost connection
@@ -411,14 +416,14 @@ def test_replay_plays_without_a_server(desk, visit, tmp_path):
     desk.folder.mkdir()
     page = visit(file.as_uri())
     page.locator('[data-act="speed"]').click()
-    page.wait_for_function("() => !queue.length && !pumping", timeout=30000)
+    wait(page, "() => !queue.length && !pumping", 30)
     assert page.locator("#left li.done").count() == 2 and page.locator("#compose").is_hidden()
     assert page.locator('[data-act="build"], [data-act="studio"]').count() == 0
     page.locator('[data-act="play"]').click()
-    page.wait_for_function("() => playing && state.cursor !== null")
-    page.wait_for_function("() => !playing && state.cursor === null")
+    wait(page, "() => playing && state.cursor !== null")
+    wait(page, "() => !playing && state.cursor === null")
     page.locator('[data-act="again"]').click()
-    page.wait_for_function("() => pumping || queue.length")
+    wait(page, "() => pumping || queue.length")
 
 
 @pytest.mark.parametrize("lang", ["en", "zh"])
@@ -477,12 +482,12 @@ def test_the_studio_and_back(desk, visit):
     studio.locator("#param-wall").fill("3")
     with studio.expect_download():  # notes also travel in a file next to the request
         studio.locator('[data-act="apply"]').click()
-    studio.locator("#version", has_text="v002").wait_for(timeout=25000)
+    studio.locator("#version", has_text="v002").wait_for(timeout=25000 * SLOW)
     assert json.loads((desk.folder / "settings.json").read_text())["params"]["wall"] == 3
     # The link closes the tab. Do not click it directly, because Firefox reports that as a failed click.
     with studio.expect_event("close"):
         studio.evaluate("setTimeout(() => document.getElementById('back').click(), 50)")
-    page.wait_for_function("() => state.release?.version === 'v002'")
+    wait(page, "() => state.release?.version === 'v002'")
 
 
 @pytest.mark.parametrize("size", [(1360, 850), (390, 844)], ids=["desktop", "phone"])

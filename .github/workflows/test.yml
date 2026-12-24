@@ -63,7 +63,9 @@ jobs:
           "$PY" -m playwright install --with-deps chromium
       - name: Test
         shell: bash
-        run: '"$PY" -m pytest -n auto --durations 10 tests'
+        # Windows starts programs slowly, and the processor draws the pictures. More at once would only wait.
+        run: |
+          "$PY" -m pytest -n ${{ runner.os == 'Windows' && '2' || 'auto' }} --durations 10 tests
 
   sources:
     name: Bundled libraries and format
