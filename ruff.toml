@@ -1,0 +1,19 @@
+line-length = 105
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF100"]
+ignore = ["E501", "B905"]
+
+# These run on the Python that comes with the system, 3.9 or later.
+[per-file-target-version]
+"**/cli.py" = "py39"
+"**/environment.py" = "py39"
+"**/live.py" = "py39"
+"**/server.py" = "py39"
+"tests/conftest.py" = "py39"
+"tests/test_cli.py" = "py39"
+"tests/test_package.py" = "py39"
+"tests/test_protocol.py" = "py39"
+"tests/test_server.py" = "py39"
+"tests/test_setup.py" = "py39"

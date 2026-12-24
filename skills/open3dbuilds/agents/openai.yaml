@@ -1,0 +1,9 @@
+interface:
+  display_name: "Open3DBuilds"
+  short_description: "Design parts for 3D printing and watch them being built on a live canvas"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.png"
+  brand_color: "#15665F"
+  default_prompt: "Use $open3dbuilds to design a hook that clamps onto my 25 mm desk edge."
+policy:
+  allow_implicit_invocation: true

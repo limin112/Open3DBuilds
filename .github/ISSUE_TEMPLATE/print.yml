@@ -1,0 +1,22 @@
+name: I printed something
+description: How did a real print turn out? Good results are just as useful as bad ones
+body:
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you print, and how did it turn out?
+      description: Fits, gaps, orientation, supports, strength. Pictures are welcome.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Printer, nozzle, material and slicer
+      placeholder: Bambu Lab A1 mini, 0.4 mm, PLA, Bambu Studio
+    validations:
+      required: true
+  - type: textarea
+    id: values
+    attributes:
+      label: Values from the parameters or the fit gauge
+      placeholder: Gap per side 0.2 mm was too tight, 0.25 mm slides well

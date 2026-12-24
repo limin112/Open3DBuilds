@@ -1,0 +1,18 @@
+{
+  "name": "open3dbuilds-tools",
+  "private": true,
+  "type": "module",
+  "description": "Rebuilds the bundled 3D libraries and checks the page scripts. Not needed to use the skill.",
+  "scripts": {
+    "bundle": "node bundle.mjs",
+    "format": "prettier --config ../.prettierrc.json --write \"../skills/open3dbuilds/assets/canvas/*.{js,css}\" \"../skills/open3dbuilds/assets/viewer/{engine,layout,printers,viewer}.js\" ../skills/open3dbuilds/assets/viewer/style.css bundle.mjs",
+    "check": "node bundle.mjs --check && prettier --config ../.prettierrc.json --check \"../skills/open3dbuilds/assets/canvas/*.{js,css}\" \"../skills/open3dbuilds/assets/viewer/{engine,layout,printers,viewer}.js\" ../skills/open3dbuilds/assets/viewer/style.css bundle.mjs"
+  },
+  "devDependencies": {
+    "cannon-es": "0.20.0",
+    "esbuild": "0.25.11",
+    "fflate": "0.8.2",
+    "prettier": "3.6.2",
+    "three": "0.180.0"
+  }
+}

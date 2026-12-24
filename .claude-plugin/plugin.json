@@ -1,0 +1,10 @@
+{
+  "name": "open3dbuilds",
+  "version": "0.1.0",
+  "description": "Design parts for 3D printing with your agent and watch them being built, step by step, on a live canvas.",
+  "author": { "name": "The Open3DBuilds contributors" },
+  "homepage": "https://github.com/limin112/Open3DBuilds",
+  "repository": "https://github.com/limin112/Open3DBuilds",
+  "license": "Apache-2.0",
+  "keywords": ["3d-printing", "cad", "cadquery", "step", "3mf"]
+}

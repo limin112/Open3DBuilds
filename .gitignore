@@ -1,0 +1,12 @@
+# Projects made while trying things out
+.live/
+/builds/
+
+# Tools
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+node_modules/
+.DS_Store

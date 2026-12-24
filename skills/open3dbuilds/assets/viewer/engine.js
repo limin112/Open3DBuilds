@@ -1,0 +1,47 @@
+// Everything the pages use from three.js, cannon-es and fflate. tools/bundle.mjs turns it into viewer.min.js.
+export {
+  Scene,
+  OrthographicCamera,
+  WebGLRenderer,
+  MeshStandardMaterial,
+  MeshBasicMaterial,
+  LineBasicMaterial,
+  BufferGeometry,
+  BufferAttribute,
+  Float32BufferAttribute,
+  Mesh,
+  DoubleSide,
+  LineSegments,
+  Line,
+  EdgesGeometry,
+  Group,
+  Box3,
+  Matrix4,
+  Vector3,
+  Vector2,
+  Quaternion,
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  PlaneGeometry,
+  PCFSoftShadowMap,
+  VSMShadowMap,
+  Plane,
+  ShadowMaterial,
+  Raycaster,
+  BoxGeometry,
+  SphereGeometry,
+  ArrowHelper,
+  PMREMGenerator,
+  SRGBColorSpace,
+  GridHelper,
+  CanvasTexture,
+  LinearFilter,
+  Sprite,
+  SpriteMaterial,
+} from 'three';
+export { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+export { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+export { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+export { World, Body, Plane as Ground, Vec3, Box, Quaternion as RigidQuaternion } from 'cannon-es';
+export { unzipSync, zipSync, strToU8 } from 'fflate';

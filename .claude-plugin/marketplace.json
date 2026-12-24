@@ -1,0 +1,12 @@
+{
+  "name": "open3dbuilds",
+  "owner": { "name": "The Open3DBuilds contributors" },
+  "description": "CAD for 3D printing on a live canvas",
+  "plugins": [
+    {
+      "name": "open3dbuilds",
+      "source": "./",
+      "description": "Design parts for 3D printing with your agent and watch them being built, step by step, on a live canvas."
+    }
+  ]
+}

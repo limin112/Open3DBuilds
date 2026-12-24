@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Open3DBuilds</title>
+<link rel="stylesheet" href="app/canvas.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="26" height="28" viewBox="0 0 34 36" fill="none" aria-hidden="true"><path d="M17 1 32 9.5 17 18 2 9.5Z" fill="#ED733F"/><path d="M2 12 16 20v15L2 27Z" fill="#174844"/><path d="M32 12 18 20v6l8-4.5V25l-8 4.5V35l14-8Z" fill="#35817A"/></svg>
+    <b id="brand"></b>
+  </div>
+  <div id="title"><h1></h1><p></p></div>
+  <div id="state" role="status"></div>
+  <div id="actions"></div>
+</header>
+<main>
+  <aside id="left"><div class="scroll"></div></aside>
+  <section id="stage">
+    <canvas id="world" tabindex="0"></canvas>
+    <div id="pins"></div>
+    <i id="spot" hidden></i>
+    <div id="empty"></div>
+    <div id="measure"></div>
+    <div id="views"></div>
+    <div id="caption" aria-live="polite"></div>
+    <form id="popover" hidden></form>
+    <div id="trial" hidden></div>
+    <div id="toast" role="status"></div>
+  </section>
+  <aside id="right"><div class="scroll" id="feed" role="log"></div><form id="compose"></form></aside>
+</main>
+<footer id="timeline"></footer>
+<nav id="tabs"></nav>
+<!-- replay -->
+<script src="app/engine.js"></script>
+<script src="app/words.js"></script>
+<script src="app/world.js"></script>
+<script src="app/canvas.js"></script>
+</body>
+</html>

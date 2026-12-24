@@ -1,0 +1,4 @@
+# Only for designs that call d.stress(). gmsh is GPL software, so it is never installed by default.
+#   uv pip compile --universal --python-version 3.12 --generate-hashes -c requirements.txt requirements-studies.in -o requirements-studies.txt
+gmsh==4.15.2
+scikit-fem==12.0.2
