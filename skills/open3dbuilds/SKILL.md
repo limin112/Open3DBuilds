@@ -4,7 +4,7 @@ description: "Design parts for 3D printing and other dimensioned CAD models whil
 license: Apache-2.0
 compatibility: "Python 3.9 or later and a browser with WebGL 2. The first use downloads the CAD engine (1.4 GB on disk) with uv or Python 3.12. Everything runs on this computer."
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Open3DBuilds

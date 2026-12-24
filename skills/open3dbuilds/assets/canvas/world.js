@@ -275,6 +275,8 @@ class World {
     part.face.transparent = opacity < 1;
     part.face.opacity = opacity;
     part.face.depthWrite = opacity === 1;
+    // A phone on its stand shares a face with it. The one of the phone goes behind, or both flicker.
+    part.face.polygonOffsetFactor = part.face.polygonOffsetUnits = glass ? 4 : 1;
     part.body.castShadow = opacity === 1;
     part.line.color.setHex(lit ? JADE : INK);
     part.line.opacity = lit ? 0.95 : part.faint ? 0.2 : 0.42;

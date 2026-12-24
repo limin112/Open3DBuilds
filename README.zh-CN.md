@@ -5,6 +5,8 @@
 
 ![画布上一步步建成一对齿轮，随后在拨柄上批注，拨柄变高](docs/images/demo.zh.gif)
 
+<p align="center">使用视频：<a href="docs/video/usage-30s.zh-en.mp4">30 秒，中英字幕</a> · <a href="docs/video/usage.zh.mp4">97 秒，中文字幕</a></p>
+
 Open3DBuilds 是给 Claude Code、Codex 等编程智能体用的技能。你说想打印什么，智能体写出参数化 CAD 模型，浏览器里的画布同步显示每一步操作：板子长出来，孔打穿，边倒圆。
 
 - **看着它长出来。** 零件按操作逐个出现。你的视角不会跳动，时间线可以回到任何一步。
@@ -86,7 +88,7 @@ flowchart LR
 - 检查只针对几何形状：能发现碰撞、间隙不足和超出打印范围，不能证明强度足够或手感合适。请先打印试件。
 - 不切片，也不连接打印机。3MF 需要在你的切片软件里打开。
 - 适合有尺寸要求的零件，不适合手办和有机造型。
-- 目前只在 macOS 上使用过。测试在 Chromium、Firefox 和 WebKit（Safari 的内核）中都通过。Linux 和 Windows 应该可用，还需要有人测试。
+- 目前只在 macOS 上实际用过，测试在 Chromium、Firefox 和 WebKit（Safari 的内核）中都通过。Linux 和 Windows 上的自动测试也通过（Chromium），但还没有人反馈过实际使用情况，欢迎告诉我们。
 - `design.py` 是程序，以你的权限运行。打开别人的工程前请先读一遍。见 [SECURITY.md](SECURITY.md)（英文）。
 
 ## 相关项目

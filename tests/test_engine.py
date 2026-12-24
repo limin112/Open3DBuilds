@@ -319,6 +319,18 @@ def test_publish_and_verify(desk):
     assert "Verification failed" in desk("verify", fails=True)
 
 
+def test_every_version_brings_its_plates(desk):
+    """The canvas forgets them when a part changes, even if the next version arranges them the same way."""
+    desk.design(plate())
+    desk("step")
+    desk("build")
+    desk.design(plate("    d.check('Always fine', 1, minimum=0)\n"))
+    desk("step")
+    desk("build")
+    first, second = desk.events("plates")
+    assert first["parts"] == second["parts"]
+
+
 def test_versions_can_be_restored(desk, tmp_path):
     desk.design(plate())
     desk("open", "--no-browser")

@@ -1,0 +1,5 @@
+# The same bytes on every system. Checksums and the bundled viewer depend on them.
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.mp4 binary

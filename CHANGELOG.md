@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.1, 24 December 2026
+
+- Fixed: a translucent part, such as the phone on a stand, flickered where it touches another part.
+- Fixed: the canvas lost its print plates after a new version in which they had not changed.
+- Fixed on Windows: events could get lost when several commands wrote at once, and files that another program was reading could not be replaced. Two canvases can no longer use the same port.
+- Two videos in the README.
+
 ## 0.1.0, 24 December 2026
 
 First public version.

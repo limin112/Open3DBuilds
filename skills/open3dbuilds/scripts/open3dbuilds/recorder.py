@@ -227,7 +227,8 @@ class Recorder:
     def plates(self, d, count):
         origin = np.eye(4)
         origin[:2, 3] = np.negative(d.machine["origin"])
-        self.tell(
+        # Always, because the canvas forgets the plates as soon as a part changes.
+        self.live.emit(
             "plates",
             count=count,
             machine={k: d.machine[k] for k in ("id", "name", "bed", "exclude", "margin")},

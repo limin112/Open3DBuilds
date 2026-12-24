@@ -5,6 +5,8 @@
 
 ![A gear pair is built step by step on the canvas, then a note on the knob makes it taller](docs/images/demo.gif)
 
+<p align="center">Video: <a href="docs/video/usage-30s.zh-en.mp4">30 seconds, English and Chinese captions</a> · <a href="docs/video/usage.zh.mp4">97 seconds, Chinese captions</a></p>
+
 Open3DBuilds is a skill for coding agents such as Claude Code and Codex. You describe something you want to 3D print. The agent writes a parametric CAD model, and a canvas in your browser shows every operation while it works: a plate grows, a hole is drilled, an edge is rounded.
 
 - **Watch it grow.** Parts appear one operation at a time. Your view of the model never jumps, and the timeline takes you back to any step.
@@ -92,7 +94,7 @@ The engine runs the design with [CadQuery](https://github.com/CadQuery/cadquery)
 - The checks are geometric. They find collisions, closed gaps and parts that do not fit the printer. They do not prove that something is strong enough or that a fit feels right. Print a test piece.
 - It does not slice, and it does not talk to printers. You open the 3MF file in your slicer.
 - It is made for parts with dimensions, not for figures and organic shapes.
-- So far it has been used on macOS only. The tests pass in Chromium, Firefox and WebKit, the engine of Safari. Linux and Windows should work, but they need testers.
+- So far it has been used on macOS only. There, the tests pass in Chromium, Firefox and WebKit, the engine of Safari. On Linux and Windows, the automatic tests pass in Chromium, but nobody has reported using it there yet. Please tell us how it goes.
 - `design.py` is a program and runs with your rights. Read projects from others before you open them. See [SECURITY.md](SECURITY.md).
 
 ## Related projects

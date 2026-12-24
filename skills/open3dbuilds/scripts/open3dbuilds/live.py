@@ -22,22 +22,50 @@ def dumps(data):
     return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
 
+def patient(action):
+    """Windows refuses to replace, delete or open a file for a moment while another process uses it."""
+    for attempt in range(40):
+        try:
+            return action()
+        except PermissionError:
+            if os.name != "nt" or attempt == 39:
+                raise
+            time.sleep(0.05)
+
+
 def read_json(path, default=None):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(patient(lambda: path.read_text(encoding="utf-8")))
     except (FileNotFoundError, ValueError):
         return default
 
 
 def swap(temp, path):
-    """os.replace, which Windows refuses for a moment while another process reads the old file."""
-    for attempt in range(40):
-        try:
-            return os.replace(str(temp), str(path))
-        except PermissionError:
-            if os.name != "nt" or attempt == 39:
-                raise
-            time.sleep(0.05)
+    patient(lambda: os.replace(str(temp), str(path)))
+
+
+def remove(path):
+    patient(lambda: path.unlink(missing_ok=True))
+
+
+def append(path, line):
+    """One unbuffered write per line keeps lines whole when several commands write at once."""
+    if os.name != "nt":
+        with open(str(path), "ab", buffering=0) as stream:
+            stream.write(line)
+        return
+    # In append mode, Python on Windows looks for the end first and writes there afterwards. A file that
+    # was opened for appending only (4) does both in one step. 7: others may read, write and delete it.
+    import ctypes
+    import msvcrt
+
+    create = ctypes.WinDLL("kernel32", use_last_error=True).CreateFileW
+    create.restype = ctypes.c_void_p
+    handle = create(str(path), 4, 7, None, 3, 0x80, None)
+    if handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    with os.fdopen(msvcrt.open_osfhandle(handle, os.O_BINARY), "wb", buffering=0) as stream:
+        stream.write(line)
 
 
 def write_private(path, data):
@@ -55,10 +83,14 @@ def running(pid):
     if os.name == "nt":
         import ctypes
 
-        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
+        kernel, code = ctypes.WinDLL("kernel32"), ctypes.c_ulong()
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = ctypes.c_void_p(kernel.OpenProcess(0x1000, False, pid))
+        # A process that has ended stays known until everybody has closed it. 259: no exit code yet.
+        alive = handle and kernel.GetExitCodeProcess(handle, ctypes.byref(code)) and code.value == 259
         if handle:
-            ctypes.windll.kernel32.CloseHandle(handle)
-        return bool(handle)
+            kernel.CloseHandle(handle)
+        return bool(alive)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -103,9 +135,7 @@ class Live:
         if not self.active:
             return
         line = dumps({"type": kind, "t": round(time.time(), 3), **data}) + "\n"
-        # One unbuffered append per event keeps lines whole when several commands write at once.
-        with open(str(self.log), "ab", buffering=0) as stream:
-            stream.write(line.encode("utf-8"))
+        append(self.log, line.encode("utf-8"))
 
     def mesh(self, name, payload):
         """Store a mesh once. Names are content hashes, so a cached copy can never be stale."""
@@ -187,7 +217,7 @@ class Live:
             return []
         finally:
             if (read_json(file) or {}).get("pid") == os.getpid():
-                file.unlink(missing_ok=True)
+                remove(file)
 
     # One design run at a time ---------------------------------------------------------------
 
@@ -226,7 +256,7 @@ def locked(path, wait, problem):
     deadline = time.monotonic() + wait
     while True:
         try:
-            fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = patient(lambda: os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
             break
         except FileExistsError:
             try:
@@ -235,7 +265,7 @@ def locked(path, wait, problem):
             except (OSError, ValueError):
                 holder, age = 0, 0
             if (holder and not running(holder)) or (not holder and age > 5):
-                path.unlink(missing_ok=True)
+                remove(path)
             elif time.monotonic() > deadline:
                 raise ValueError(f"{problem} (process {holder})") from None
             time.sleep(0.1)
@@ -244,7 +274,7 @@ def locked(path, wait, problem):
             stream.write(str(os.getpid()))
         yield
     finally:
-        path.unlink(missing_ok=True)
+        remove(path)
 
 
 def present(note):

@@ -4,7 +4,6 @@ import base64
 import hashlib
 import html
 import json
-import os
 import re
 import runpy
 import shutil
@@ -15,7 +14,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from . import __version__
-from .live import Live, locked
+from .live import Live, locked, patient, swap
 from .printers import menu, presets, updated
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -382,10 +381,9 @@ def build(project, patch=None, *, base=None, restore=None, reset=False):
             for alias in ("index.html", "kit.zip"):
                 shutil.copyfile(staging / alias, tmp / alias)
             write_json(tmp / "settings.json", report["settings"])
-            staging.rename(versions_dir / version)
-            os.replace(tmp / "settings.json", project / "settings.json")
-            os.replace(tmp / "kit.zip", project / "kit.zip")
-            os.replace(tmp / "index.html", project / "index.html")
+            patient(lambda: staging.rename(versions_dir / version))
+            for name in ("settings.json", "kit.zip", "index.html"):
+                swap(tmp / name, project / name)
         Live(project).emit(
             "release",
             version=report["version"],

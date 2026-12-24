@@ -55,6 +55,7 @@ def engine(arguments, project=None, body=None):
         capture_output=True,
         text=True,
         encoding="utf-8",
+        env={**os.environ, "PYTHONUTF8": "1"},  # Windows would use the encoding of its language
         check=False,
     )
 
@@ -70,8 +71,9 @@ def ask(live, kind, arguments, body=None):
     if done.returncode and not problem:
         lines = [line for line in done.stderr.strip().splitlines() if line.strip()]
         message = lines[-1] if lines else f"The CAD engine stopped with code {done.returncode}"
-        if done.returncode < 0:
-            message = f"The CAD kernel crashed (signal {-done.returncode}). Simplify the last change"
+        if done.returncode < 0 or done.returncode >= 0xC0000000:
+            sign = f"signal {-done.returncode}" if done.returncode < 0 else hex(done.returncode)
+            message = f"The CAD kernel crashed ({sign}). Simplify the last change"
         problem = {"message": message[-800:]}
     return result, problem
 
@@ -163,7 +165,8 @@ def open_canvas(args, live):
         deadline = time.time() + 12
         while time.time() < deadline and child.poll() is None:
             info = server(live)
-            if info and info["pid"] == child.pid:
+            # The Python of a virtual environment on Windows starts another one, with its own number.
+            if info and (info["pid"] == child.pid or os.name == "nt"):
                 break
             time.sleep(0.05)
         else:
@@ -498,7 +501,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    for stream in (sys.stdout, sys.stderr):
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     try:

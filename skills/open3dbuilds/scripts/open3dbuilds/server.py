@@ -6,7 +6,6 @@ can start are this skill's own step and build commands for this project.
 
 import json
 import math
-import mimetypes
 import os
 import queue
 import re
@@ -21,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
-from .live import MESH_NAME, Live, dumps, read_json, releases, running, write_private
+from .live import MESH_NAME, Live, dumps, read_json, releases, remove, running, swap, write_private
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = ROOT / "scripts" / "cli.py"
@@ -30,6 +29,8 @@ ASSETS = {
     **{name: PAGE / name for name in ("canvas.css", "words.js", "world.js", "canvas.js")},
     "engine.js": ROOT / "assets" / "viewer" / "viewer.min.js",
 }
+# Not from the system, because Windows computers often have other types in their registry.
+TYPES = {".css": "text/css", ".js": "text/javascript"}
 IDLE = 2 * 3600  # seconds without a viewer or an event before the server ends itself
 POLL = 0.1
 STRICT = (
@@ -119,7 +120,7 @@ class Canvas:
             self.run(kind, str(self.project), *pairs, "--by", "user")
             with self.lock:
                 if self.jobs.empty():
-                    (self.live.root / "pending").unlink(missing_ok=True)
+                    remove(self.live.root / "pending")
 
     def watch(self):
         """End with the project, on request, or after a long time without anyone around."""
@@ -198,7 +199,7 @@ def handler(canvas, token):
                 return self.reply(200, page, "text/html")
             if name.startswith("app/") and name[4:] in ASSETS:
                 path = ASSETS[name[4:]]
-                return self.reply(200, path.read_bytes(), mimetypes.guess_type(path.name)[0])
+                return self.reply(200, path.read_bytes(), TYPES[path.suffix])
             if name.startswith("mesh/") and MESH_NAME.fullmatch(name[5:]):
                 path = canvas.live.meshes / (name[5:] + ".bin")
                 if path.is_file():
@@ -403,7 +404,7 @@ def handler(canvas, token):
             folder.mkdir(exist_ok=True)
             part = folder / (key + ".part")
             part.write_bytes(body)
-            os.replace(str(part), str(folder / (key + ".png")))
+            swap(part, folder / (key + ".png"))
             return self.reply(200, {"ok": True})
 
     return Handler
@@ -422,22 +423,26 @@ def history(published):
     return rows
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = os.name != "nt"  # on Windows, two programs could then use the same port
+
+
 def serve(project, port=0):
     """Run until closed. Keeps its address across restarts so that an open tab reconnects."""
     canvas = Canvas(project)
     file = canvas.live.root / "server.json"
     before = read_json(file) or {}
     token = before.get("token") or secrets.token_urlsafe(18)
-    ThreadingHTTPServer.daemon_threads = True
     made = handler(canvas, token)
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", port or before.get("port", 0)), made)
+        server = Server(("127.0.0.1", port or before.get("port", 0)), made)
     except OSError:
         if port:
             raise
-        server = ThreadingHTTPServer(("127.0.0.1", 0), made)
+        server = Server(("127.0.0.1", 0), made)
     for mark in ("stop", "pending"):
-        (canvas.live.root / mark).unlink(missing_ok=True)
+        remove(canvas.live.root / mark)
     address = f"http://127.0.0.1:{server.server_port}/{token}/"
     write_private(file, {"pid": os.getpid(), "port": server.server_port, "token": token, "url": address})
     write_private(canvas.live.root / "viewers.json", {"viewers": 0, "pid": os.getpid()})
@@ -453,7 +458,7 @@ def serve(project, port=0):
     server.shutdown()
     server.server_close()
     for name in ("stop", "viewers.json"):
-        (canvas.live.root / name).unlink(missing_ok=True)
+        remove(canvas.live.root / name)
     # Port and token stay, so that the same address works after the next open.
     if canvas.live.active:
         write_private(file, {"pid": None, "port": server.server_port, "token": token, "url": address})

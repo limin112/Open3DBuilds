@@ -173,7 +173,7 @@ def build(d):
 """)
     reject(lambda: pipe.build(toy), "Touch: Interference")
     src = toy / "design.py"
-    src.write_text(src.read_text().replace("-12,0,0", "-2,0,0"))
+    src.write_text(src.read_text(encoding="utf-8").replace("-12,0,0", "-2,0,0"), encoding="utf-8")
     d = pipe.build(toy)
     require(d["scenes"][0]["interference"]["samples"] == 3, "untested waypoint")
     expected = (6**3 * 1.24e-6) * (2 * 0.006**2) / 12

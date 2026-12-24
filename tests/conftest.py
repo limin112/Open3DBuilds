@@ -20,6 +20,17 @@ sys.path.insert(0, str(SKILL / "scripts"))
 from open3dbuilds.live import Live  # noqa: E402
 
 
+def pytest_terminal_summary(terminalreporter):
+    """On GitHub, show each failure next to the pull request. Logs are only visible after signing in."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    for report in [r for kind in ("failed", "error") for r in terminalreporter.stats.get(kind, [])][:9]:
+        text = report.longreprtext[-3000:]
+        for sign, code in (("%", "%25"), ("\r", "%0D"), ("\n", "%0A")):
+            text = text.replace(sign, code)
+        print(f"\n::error file={report.location[0]},title={report.nodeid.split('::')[-1]}::{text}")
+
+
 class Failed(Exception):
     """A command that ended with an error. str() is what the agent would read."""
 

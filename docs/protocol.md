@@ -54,7 +54,7 @@ Every event has `type` and `t` (Unix time in seconds). Lengths are in mm, Z poin
 | `op` | `part`, `op` (such as `box`, `hole`, `fillet`), `info` (such as `{"d": 4.5, "n": 2}`), `i` and `of`, `mesh` after the operation, optionally `removed` and `added` with meshes of the difference |
 | `part.gone` | `id` |
 | `motion` | `paths` [{`driver` {`label`, `span`, `unit`, `seconds`, `loop`}, `motions` {id: motion}}]. A motion is {`axis`, `pivot`, `degrees`, `slide`} or {`axis`, `pivot`, `frames` [[t, degrees, dx, dy, dz]]} |
-| `plates` | `count`, `machine` {`id`, `name`, `bed`, `exclude`, `margin`}, `parts` {id: {`plate`, `color`, `matrix` 4 × 4}} |
+| `plates` | `count`, `machine` {`id`, `name`, `bed`, `exclude`, `margin`}, `parts` {id: {`plate`, `color`, `matrix` 4 × 4}}. Valid until the next `op` or `part.gone`, so every build sends it |
 
 Each `op` becomes one picture in the timeline. In `info`, `x y z` are lengths, `d r h t` diameter, radius, height and thickness, `deg` an angle, `n` a count.
 

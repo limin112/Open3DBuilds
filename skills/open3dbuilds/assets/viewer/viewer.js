@@ -376,6 +376,9 @@ for (const p of parts) {
     mat.transparent = true;
     mat.opacity = 0.3;
     mat.depthWrite = false;
+    // Where it touches another part, its own face goes behind. Otherwise both flicker.
+    mat.polygonOffset = true;
+    mat.polygonOffsetFactor = mat.polygonOffsetUnits = 3;
   }
   const mesh = new T.Mesh(smooth, mat);
   mesh.matrixAutoUpdate = false;
