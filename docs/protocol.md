@@ -16,7 +16,8 @@ The canvas knows nothing about CadQuery. It shows what is written in one folder,
 | `mesh/<name>.bin` | producer | Shapes, named after the first 20 hex digits of their SHA-256 |
 | `state.json` | engine | What the last run looked like, to find out what changed |
 | `server.json` | server | Address and process, readable by the current user only |
-| `viewers.json`, `listening.json` | server, `notes --wait` | Is a browser open, is an agent waiting |
+| `viewers.json` | server | Is a browser open |
+| `listening.json`, `busy.json` | commands | Is an agent waiting for notes, or running a command that draws nothing. Gone when it ends |
 | `run.lock`, `pending`, `stop` | commands, server | One run at a time, sliders that were moved and go first, request to end the server |
 | `shots/` | server | Pictures from `look` |
 
@@ -36,6 +37,7 @@ Every event has `type` and `t` (Unix time in seconds). Lengths are in mm, Z poin
 | `plan` | `title`, `summary`, `size` [x, y, z], `parts` [{`id`, `label`}] |
 | `design` | `title`, `summary`, `lang` |
 | `say` | `text`, one line for the person |
+| `doing` | `text`, what the agent works on until the next run. Shown with a clock |
 | `engine` | `name`: `download`, `check`, `ready` or `failed`, with `seconds` or `message` |
 
 ### Runs
@@ -70,7 +72,7 @@ Each `op` becomes one picture in the timeline. In `info`, `x y z` are lengths, `
 
 | Type | Fields |
 | --- | --- |
-| `note` | `id`, `kind`: `note` with `text` and, after a click on a part, `part`, `label`, `point`, `normal`. Or `param` with `key`, `label`, `value`, `was`. The same `id` again replaces the message and makes it unread |
+| `note` | `id`, `kind`: `note` with `text` and, after a click on a part, `part`, `label`, `point`, `normal`. Or `param` with `key`, `label`, `value`, `was`. Or `build` with `text`, when publishing on the canvas failed. The same `id` again replaces the message and makes it unread |
 | `note.read` | `ids` |
 | `note.done` | `ids`, `text` (the answer) |
 | `look` | `id`, `view`, `part`, `plates`, `all` (with reference parts). An open page answers with a picture |
@@ -127,7 +129,9 @@ def cube(size):
     body = struct.pack("<4s3I", b"BAM1", len(points), len(faces), len(edges))
     body += struct.pack(f"<{3 * len(points)}f", *flat(points))
     body += struct.pack(f"<{3 * len(points)}h", *flat(normals)) + b"\0" * (-6 * len(points) % 4)
-    body += struct.pack(f"<{3 * len(faces)}I", *flat(faces)) + struct.pack(f"<{2 * len(edges)}I", *flat(edges))
+    body += struct.pack(f"<{3 * len(faces)}I", *flat(faces)) + struct.pack(
+        f"<{2 * len(edges)}I", *flat(edges)
+    )
     name = hashlib.sha256(body).hexdigest()[:20]
     (live / "mesh" / f"{name}.bin").write_bytes(body)
     return name
@@ -155,7 +159,7 @@ It listens on 127.0.0.1 only. Every address starts with a random path of 24 char
 | Request | Answer |
 | --- | --- |
 | `GET /` | The canvas |
-| `GET /events` | The log as server-sent events with IDs `<session>-<line>`, then `ready`, then new lines. Also `presence` {`listening`} and `reset`, after which the page reloads |
+| `GET /events` | The log as server-sent events with IDs `<session>-<line>`, then `ready` {`events`, `now`, `page`}, then new lines. Also `presence` {`listening`, `busy`} and `reset`, after which the page reloads. It does that too when `page`, the edition of its files, has changed |
 | `GET /mesh/<name>` | A shape, may be cached forever |
 | `GET /studio/`, `/studio/history` | The page of the last version, and the list of versions |
 | `GET /file/<name>` | A file of the last version |

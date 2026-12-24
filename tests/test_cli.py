@@ -71,11 +71,12 @@ def test_the_answer_of_a_step(actor):
     desk = actor("print(json.dumps({'ok': True, 'parts': {'new': ['base']}, 'argv': sys.argv[2:]}))")
     desk.live.create()
     desk.live.emit("note", id="n1", kind="note", text="Round")
-    answer = desk("step", "--say", "The base", "--set", "wall=3")
+    answer = desk("step", "--say", "The base", "--set", "wall=3", "--next", "Designing the lid")
     assert answer["argv"] == ["step", str(desk.live.project), "--set=wall=3"]
     assert answer["notes"][0]["id"] == "n1" and answer["ok"] is True
     kinds = [e["type"] for e in desk.events()]
-    assert kinds == ["session", "note", "say", "run.start", "run.end", "note.read"]
+    assert kinds == ["session", "note", "say", "run.start", "run.end", "doing", "note.read"]
+    assert desk.events("doing")[0]["text"] == "Designing the lid"
     (end,) = desk.events("run.end")
     assert end["ok"] and end["parts"] == {"new": ["base"]}
 
@@ -84,7 +85,8 @@ def test_a_failed_step_is_reported_on_both_sides(actor):
     desk = actor(
         "print(json.dumps({'ok': False, 'error': {'message': 'Too thin', 'line': 7}})); sys.exit(1)"
     )
-    assert desk("step", fails=True)["error"] == {"message": "Too thin", "line": 7}
+    assert desk("step", "--next", "The lid", fails=True)["error"] == {"message": "Too thin", "line": 7}
+    assert desk.events("doing") == [], "first this step has to work"
     (end,) = desk.events("run.end")
     assert end["ok"] is False and end["error"]["line"] == 7
 
@@ -146,7 +148,7 @@ def test_replay_is_one_file_without_links(desk):
 def test_every_command_has_help():
     done = subprocess.run([sys.executable, str(CLI), "--help"], capture_output=True, text=True)
     assert done.returncode == 0
-    for name in "open plan step say notes reply look build verify replay close setup init".split():
+    for name in "open plan step say doing notes reply look build verify replay close setup init".split():
         assert re.search(rf"^    {name} ", done.stdout, re.M), name
 
 

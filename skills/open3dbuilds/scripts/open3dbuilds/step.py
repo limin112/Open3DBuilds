@@ -44,6 +44,13 @@ HINTS = (
         "This chain has no solid yet. Start it with box(), extrude() or another operation that makes one.",
     ),
     (
+        "open",
+        ("",),
+        ("is not closed",),
+        "Usually an outline crosses itself, or two bodies meet only along an edge. Look at the outlines of "
+        "this part, and let bodies overlap by a small amount.",
+    ),
+    (
         "option",
         ("workplane",),
         ("undefined centeroption",),
@@ -142,6 +149,8 @@ def examine(project, settings, recorder, asked=()):
         known(d, asked)
         d.finish_preview()
         warnings = printability(d, recorder)
+        if d.obstacle:
+            warnings.append(f"build would stop here: {d.obstacle}")
     except (Exception, SystemExit) as exc:
         error = explain(exc, path)
     recorder.finish(complete=error is None)

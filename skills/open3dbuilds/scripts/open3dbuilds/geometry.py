@@ -2,12 +2,12 @@
 
 import itertools
 import math
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import manifold3d as md
 import numpy as np
 import trimesh
+
+from . import mesher
 
 BRIDGE = 10  # mm between two supports that a printer spans without trouble
 LEDGE = 1.2  # mm that may stick out over nothing, three lines of a common nozzle
@@ -41,15 +41,15 @@ def at(m, t):
     return mat
 
 
-def as_manifold(mesh):
-    result = md.Manifold(
-        md.Mesh(
-            np.ascontiguousarray(mesh.vertices, dtype=np.float32),
-            np.ascontiguousarray(mesh.faces, dtype=np.uint32),
-        )
-    )
+def as_manifold(points, faces):
+    """A solid for boolean work. Surfaces with gaps are refused."""
+    mesh = md.Mesh(np.ascontiguousarray(points, np.float32), np.ascontiguousarray(faces, np.uint32))
+    try:
+        result = md.Manifold(mesh)
+    except md.ManifoldError as exc:
+        raise ValueError(f"The surface is not closed ({exc})") from exc
     if result.status() != md.Error.NoError or result.is_empty():
-        raise ValueError(f"Non-manifold triangle topology ({result.status()})")
+        raise ValueError(f"The surface is not closed ({result.status()})")
     return result
 
 
@@ -59,12 +59,10 @@ def prepare(d):
         if cad:
             if not p.shape.isValid() or p.shape.Volume() <= 1e-8:
                 raise ValueError(f"{p.id}: invalid CAD solid")
-            with TemporaryDirectory() as tmp:
-                file = Path(tmp) / "body.stl"
-                p.shape.exportStl(
-                    str(file), tolerance=d.tolerance, angularTolerance=d.angle, relative=False
-                )
-                mesh = trimesh.load_mesh(file, process=True)
+            # The same triangles as on the canvas, so that a step already finds what would stop a build.
+            corners, _ = mesher.triangles(p.shape, d.tolerance, d.angle)
+            points, faces, _ = mesher.weld(corners)
+            mesh = trimesh.Trimesh(points, faces, process=False)
             volume = p.shape.Volume()
             center = p.shape.Center().toTuple()
         else:
@@ -79,7 +77,7 @@ def prepare(d):
             raise ValueError(f"{p.id}: separate disconnected shells into individual parts")
         if not mesh.nondegenerate_faces(height=1e-9).all():
             raise ValueError(f"{p.id}: degenerate triangles, refine geometry or tessellation")
-        as_manifold(mesh)
+        as_manifold(mesh.vertices, mesh.faces)
         delta = abs(mesh.volume / volume - 1)
         if delta > 0.02:
             raise ValueError(
@@ -153,7 +151,7 @@ def inspect_motion(d, scene=None):
     """Boolean volume on the actual tessellations. Skip reference context."""
     ids = [p.id for p in d.parts.values() if p.process != "reference"]
     pairs = list(itertools.combinations(ids, 2))
-    bodies = {k: as_manifold(d.parts[k].mesh) for k in ids}
+    bodies = {k: as_manifold(d.parts[k].mesh.vertices, d.parts[k].mesh.faces) for k in ids}
     motions = scene.motions if scene else {k: p.motion for k, p in d.parts.items() if p.motion}
     samples = scene.samples if scene else d.samples if d.driver else 1
     times = {round(t, 14) for t in np.linspace(0, 1, samples)}

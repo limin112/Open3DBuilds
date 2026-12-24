@@ -15,14 +15,22 @@ const state = {
   run: null,
   failed: null,
   stage: '',
-  engine: null, // 'download' or 'check' while the CAD engine is being installed
+  engine: null, // the last event about the CAD engine while it is being installed
   steps: 0,
   notes: new Map(),
   feed: [],
   frames: [], // one entry per visible operation
   cursor: null, // index into frames while looking back, null when following
   view: 'assembly',
+  doing: null, // what the agent named, or the note it read, until the next run
+  tool: null, // its last command drew nothing: see TOOLS
+  busy: null, // such a command is running right now
   listening: false,
+  sign: 0, // when the agent did something the last time
+  since: 0, // when it began with what it does now
+  left: false, // it waited for notes and then stopped
+  ahead: 0, // clock of the computer that runs the canvas, compared with this one
+  page: '', // which edition of this page the server has
   connected: Boolean(recorded),
   speed: 1,
 };
@@ -135,8 +143,19 @@ const look = (id) => {
   return { color: r.color || '#4e8c89', process: r.process || 'print' };
 };
 
+/** The agent did something. Without news about what comes next, the current work goes on. */
+function sign(e, doing) {
+  state.sign = e.t;
+  state.left = false;
+  state.tool = null;
+  if (doing === undefined) return;
+  state.doing = doing;
+  state.since = e.t;
+}
+
 const handlers = {
   session(e) {
+    sign(e, null);
     if (e.title) state.title = e.title;
     speak(e.lang);
   },
@@ -146,6 +165,7 @@ const handlers = {
     speak(e.lang);
   },
   async plan(e) {
+    sign(e, null);
     if (e.title) state.title = e.title;
     if (e.summary) state.summary = e.summary;
     for (const p of e.parts || []) Object.assign(row(p.id), { label: p.label });
@@ -154,13 +174,18 @@ const handlers = {
     paint();
     await breathe(700);
   },
+  doing(e) {
+    sign(e, { text: e.text });
+    paint('state');
+  },
   async say(e) {
+    sign(e);
     note('say', { text: e.text });
     await breathe(500);
   },
   /** The first use installs the CAD engine in the background. */
   engine(e) {
-    state.engine = { download: 'download', check: 'check' }[e.name] || null;
+    state.engine = ENGINE[e.name] ? { name: e.name, t: state.engine?.t || e.t } : null;
     const known = state.feed.findLast((f) => f.type === 'engine');
     if (known && known.stage !== 'failed')
       feed(Object.assign(known, { ...e, type: 'engine', stage: e.name }));
@@ -169,6 +194,7 @@ const handlers = {
   },
   'run.start'(e) {
     if (e.kind === 'step') state.steps++;
+    if (e.by !== 'user') sign(e);
     state.run = e;
     state.stage = '';
     state.failed = null;
@@ -194,9 +220,11 @@ const handlers = {
           interrupted: e.interrupted,
         }),
       );
+    // A step that failed is still the thing to work on.
+    if (state.run?.by !== 'user') sign(e, e.ok ? null : state.doing);
+    state.failed = e.ok ? null : { by: state.run?.by, kind: state.run?.kind };
     state.run = null;
     state.stage = '';
-    state.failed = e.ok ? null : e;
     if (state.frames.length && ![...state.rows.values()].some((r) => r.status === 'planned'))
       world.envelope(null);
     paint();
@@ -269,12 +297,21 @@ const handlers = {
   },
   'note.read'(e) {
     mark(e.ids, { status: 'read' });
+    const asked = e.ids.filter((id) => state.notes.has(id) && state.notes.get(id).kind !== 'param');
+    sign(e, asked.length ? { notes: asked } : undefined);
+    paint('state');
   },
   'note.done'(e) {
     mark(e.ids, { status: 'done', reply: e.text });
+    const rest = state.doing?.notes?.filter((id) => !e.ids.includes(id));
+    sign(e, rest ? (rest.length ? { notes: rest } : null) : undefined);
+    paint('state');
   },
   async look(e) {
     if (recorded) return;
+    sign(e);
+    state.tool = 'look';
+    paint('state');
     if (instant) await arrive();
     try {
       const picture = await world.picture(e.view, e.part, e.plates ? state.plates : null, e.all);
@@ -429,28 +466,120 @@ function header() {
 const button = (act, glyph, text, tip = text, cls = '') =>
   `<button data-act="${act}" class="${cls}" title="${esc(tip)}" aria-label="${esc(tip)}">${glyph ? icon(glyph) : ''}<span>${esc(text)}</span></button>`;
 
-function status() {
-  let kind = 'idle',
-    text = L('等待下一步', 'Waiting for the next step');
-  if (!state.connected) [kind, text] = ['bad', L('画布已断开', 'Canvas disconnected')];
-  else if (state.cursor !== null) [kind, text] = ['past', L('正在回看', 'Looking back')];
-  else if (state.engine)
-    [kind, text] = ['busy', L('首次使用，正在安装 CAD 引擎', 'First use: installing the CAD engine')];
-  else if (state.run)
-    [kind, text] = [
-      'busy',
-      STAGES[state.stage]?.() ||
-        (state.run.kind === 'step' ? L('正在构建', 'Building') : L('正在发布版本', 'Publishing a version')),
-    ];
-  else if (state.failed) [kind, text] = ['bad', L('上一步没有成功', 'The last step failed')];
-  else if (state.release && !state.outdated)
-    [kind, text] = ['ok', L(`${state.release.version} 已发布`, `${state.release.version} published`)];
-  if (state.connected && state.listening && !state.run && state.cursor === null)
-    [kind, text] = ['ear', L('智能体正在等你的意见', 'The agent is waiting for your notes')];
-  if (recorded && state.cursor === null && !state.run) [kind, text] = ['ok', L('回放', 'Replay')];
-  $('state').className = kind;
-  $('state').innerHTML = `<i></i>${esc(text)}`;
+// What happens right now ----------------------------------------------------------------------
+
+const time = () => Date.now() / 1000 + state.ahead;
+const QUIET = 300; // seconds without a sign of the agent until the page stops calling it busy
+
+/** Its look, the words, a detail, the time it began, and whether the agent is at work between two runs. */
+function activity() {
+  const { run, doing, release } = state,
+    published = release && !state.outdated && L(`${release.version} 已发布`, `${release.version} published`);
+  if (!state.connected)
+    return {
+      kind: 'bad',
+      text: L('画布已断开', 'Canvas disconnected'),
+      detail: L('让智能体重新打开', 'Ask the agent to open it again'),
+    };
+  if (state.cursor !== null) return { kind: 'past', text: L('正在回看', 'Looking back') };
+  if (state.engine)
+    return {
+      kind: 'busy',
+      text: L('正在安装 CAD 引擎', 'Installing the CAD engine'),
+      detail: ENGINE[state.engine.name](),
+      since: state.engine.t,
+    };
+  if (run) {
+    const text = {
+      step:
+        run.by === 'user'
+          ? L('按你的参数重算', 'Rebuilding with your parameters')
+          : doing?.text || L(`第 ${state.steps} 步`, `Step ${state.steps}`),
+      restore: L('恢复旧版本', 'Restoring an earlier version'),
+    }[run.kind];
+    return {
+      kind: 'busy',
+      text: text || L('发布版本', 'Publishing a version'),
+      detail: STAGES[state.stage]?.() || L('正在构建', 'Building'),
+      since: run.t,
+    };
+  }
+  if (recorded) return { kind: 'ok', text: L('回放', 'Replay') };
+  if (state.listening)
+    return {
+      kind: 'ear',
+      text: L('智能体正在等你的意见', 'The agent is waiting for your notes'),
+      detail: L('点零件，或在对话里写', 'Click a part, or write in the chat here'),
+      agent: true,
+    };
+  const quiet = time() - state.sign,
+    here = state.sign && !state.left && (state.busy || quiet < QUIET),
+    detail =
+      TOOLS[state.busy || state.tool]?.() ||
+      (state.failed?.by === 'agent' && L('上一步没有成功，正在修正', 'The last step failed, fixing it'));
+  const mine = state.failed?.by === 'user'; // the person at the canvas tried something
+  if (here && (doing || detail || (!published && !mine))) {
+    const asked = doing?.notes && state.notes.get(doing.notes[0]);
+    const named = !asked
+      ? doing?.text
+      : asked.kind === 'build'
+        ? L('正在修，好让它能发布', 'Repairing it, so that it can be published')
+        : L('正在处理你的留言：', 'Working on your note: ') + asked.text;
+    const next = state.frames.length
+      ? L('正在准备下一步', 'Preparing the next step')
+      : state.rows.size
+        ? L('正在设计第一个零件', 'Designing the first part')
+        : L('正在准备计划', 'Making a plan');
+    return {
+      kind: 'busy',
+      text: named || detail || next,
+      detail: named && detail,
+      since: state.since,
+      agent: true,
+    };
+  }
+  if (mine)
+    return {
+      kind: 'bad',
+      text:
+        state.failed.kind === 'build'
+          ? L('发布没有成功', 'Publishing failed')
+          : L('上一步没有成功', 'The last step failed'),
+    };
+  const call = L('留言会保存，回到智能体那边说一声', 'Notes are kept. Tell the agent where you talk to it');
+  if (published) return { kind: 'ok', text: published, detail: !here && call, agent: !here };
+  if (!state.sign) return { kind: 'idle', text: L('等待下一步', 'Waiting for the next step') };
+  const minutes = Math.floor(quiet / 60);
+  if (state.left || minutes >= 60)
+    return { kind: 'idle', text: L('智能体已离开', 'The agent has left'), detail: call, agent: true };
+  return {
+    kind: 'idle',
+    text: L(`${minutes} 分钟没有新动静`, `No sign of the agent for ${minutes} min`),
+    detail: L('可能还在想，也可能停了', 'It may be thinking, or it has stopped'),
+    agent: true,
+  };
 }
+
+let told = '';
+function status() {
+  const { kind, text, detail, since, agent } = activity();
+  const html = `<i></i><b>${esc(text)}</b>${detail ? `<span>${esc(detail)}</span>` : ''}`;
+  if (told !== kind + agent + html) {
+    told = kind + agent + html;
+    atEnd(() => {
+      for (const id of ['state', 'now']) {
+        $(id).className = kind;
+        $(id).firstElementChild.innerHTML = html;
+      }
+      // During a run, its entry in the conversation shows the same.
+      $('now').hidden = !agent;
+    });
+  }
+  const gone = Math.max(0, Math.floor(time() - since));
+  const clock = since && !recorded ? `${Math.floor(gone / 60)}:${String(gone % 60).padStart(2, '0')}` : '';
+  for (const id of ['state', 'now']) $(id).lastElementChild.textContent = clock;
+}
+if (!recorded) setInterval(status, 1000);
 
 function empty() {
   const waiting = [...state.rows.values()].filter((r) => r.status === 'planned').length;
@@ -542,16 +671,24 @@ function note(type, data) {
 }
 
 function feed(entry) {
+  const box = $('feed');
+  atEnd(() => {
+    let node = box.querySelector(`[data-key="${CSS.escape(entry.key)}"]`);
+    if (!node) {
+      node = document.createElement('div');
+      node.dataset.key = entry.key;
+      box.append(node);
+    }
+    node.className = 'item ' + entry.type;
+    node.innerHTML = story(entry);
+  });
+}
+
+/** Whoever reads the end of the conversation stays there when something changes its height. */
+function atEnd(change) {
   const box = $('feed'),
     low = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  let node = box.querySelector(`[data-key="${CSS.escape(entry.key)}"]`);
-  if (!node) {
-    node = document.createElement('div');
-    node.dataset.key = entry.key;
-    box.append(node);
-  }
-  node.className = 'item ' + entry.type;
-  node.innerHTML = story(entry);
+  change();
   if (low) box.scrollTop = box.scrollHeight;
 }
 
@@ -602,7 +739,9 @@ function story(f) {
       const head =
         n.kind === 'param'
           ? `${esc(n.label)} ${num(n.was, 3)} → ${num(n.value, 3)}`
-          : esc(n.text).replace(/\n/g, '<br>');
+          : n.kind === 'build'
+            ? L('发布没有成功，请智能体来修', 'Publishing failed. The agent should repair it')
+            : esc(n.text).replace(/\n/g, '<br>');
       const stage = {
         new: recorded
           ? ''
@@ -1107,11 +1246,19 @@ if (recorded) {
   };
   stream.onmessage = (message) => receive(JSON.parse(message.data));
   stream.addEventListener('presence', (message) => {
-    state.listening = JSON.parse(message.data).listening;
+    const waited = state.listening;
+    Object.assign(state, JSON.parse(message.data));
+    // Without notes, the agent ends its work here. Notes that it read are a sign of a moment ago.
+    if (waited && !state.listening && time() - state.sign > 3) state.left = true;
     paint('state');
   });
   stream.addEventListener('reset', () => location.reload());
-  stream.addEventListener('ready', () => {
+  stream.addEventListener('ready', (message) => {
+    const { now, page } = JSON.parse(message.data);
+    // The skill was updated while this tab was open.
+    if (state.page && state.page !== page) return location.reload();
+    state.page = page;
+    state.ahead = now - Date.now() / 1000;
     if (started) return;
     // The first visit plays the build. After a reload the current state is there at once.
     // The agent stops waiting for a picture after 20 seconds.

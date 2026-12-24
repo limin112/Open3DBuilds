@@ -93,10 +93,23 @@ const TROUBLE = {
   shell: () => L('壁厚放不进圆角', 'The wall does not fit the rounded edges'),
   profile: () => L('草图轮廓没有闭合', 'The sketch profile is not closed'),
   empty: () => L('这个零件还没有实体', 'This part has no solid yet'),
+  open: () =>
+    L(
+      '零件表面没有闭合，多半是轮廓自己交叉了',
+      'The surface is not closed. An outline probably crosses itself',
+    ),
 };
 const ENGINE = {
   download: () => L('正在下载，只有第一次需要', 'Downloading. Needed only once'),
   check: () => L('第一次启动，系统正在检查新文件', 'First start. The system checks the new files'),
+};
+/** Commands of the agent that change nothing on the canvas. */
+const TOOLS = {
+  look: () => L('正在看图检查', 'Checking a picture of it'),
+  try: () => L('正在试算，画布先不变', 'Trying something, the canvas stays as it is'),
+  verify: () => L('正在核对导出的文件', 'Checking the exported files'),
+  'check-printers': () => L('正在检查其他打印机', 'Checking other printers'),
+  'slice-check': () => L('正在试切片', 'Slicing for a check'),
 };
 const STAGES = {
   design: () => L('运行设计', 'Running the design'),

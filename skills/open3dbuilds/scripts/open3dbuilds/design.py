@@ -136,7 +136,11 @@ def validate_motion(driver, motions, parts):
             raise ValueError(f"Unknown moving part {k}")
         deg, *end = m["frames"][-1][1:] if "frames" in m else [m["degrees"], *m["slide"]]
         if driver["loop"] and (abs(math.remainder(deg, 360)) > 1e-8 or any(abs(v) > 1e-8 for v in end)):
-            raise ValueError(f"{k}: looping motions must end at the initial pose")
+            raise ValueError(
+                f"{k}: a loop has to end where it began, but this part ends at {deg:g}°"
+                + (f", shifted by {end}" if any(end) else "")
+                + ". Let the drive run until every part has made whole turns, or leave out loop=True"
+            )
 
 
 class Design:
@@ -158,6 +162,7 @@ class Design:
         self.driver = {}
         self.scenes = []
         self.spin_settings = None
+        self.obstacle = None  # why this could not be published yet
         self.samples = 9
         self.view = [0.86, -1.35, 1.05]
         self.tolerance = 0.055
@@ -344,7 +349,8 @@ class Design:
             raise ValueError(f"Input missing or outside inputs/: {name}")
         return p
 
-    def finish(self):
+    def consistent(self):
+        """Do the steps and motions fit the parts? Raises what is wrong."""
         if not self.parts:
             raise ValueError("No parts defined in design.py")
         for step in self.steps:
@@ -361,6 +367,9 @@ class Design:
             raise ValueError("Define a primary drive before using scenario() or spin()")
         for scene in self.scenes:
             validate_motion(scene.driver, scene.motions, self.parts)
+
+    def finish(self):
+        self.consistent()
         self.settings["pinned"] = self.pinned()
         from .printers import configure
 
@@ -392,6 +401,10 @@ class Design:
         """The useful half of finish() for a design that is still being written."""
         from .printers import configure
 
+        try:
+            self.consistent()
+        except ValueError as exc:
+            self.obstacle = str(exc)
         self.apply_sketches()
         self.clearances = [c for c in self.clearances if c[0] in self.parts and c[1] in self.parts]
         self.check_clearances()

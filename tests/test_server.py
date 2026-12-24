@@ -3,7 +3,9 @@
 import http.client
 import json
 import os
+import socket
 import time
+from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlsplit
 
 import pytest
@@ -249,7 +251,8 @@ def test_the_stream_replays_and_continues(canvas, until):
     canvas.live.emit("say", text="one")
     stream = Stream(canvas.url)
     ready, before = stream.until("ready")
-    assert [kind for kind, _ in before] == ["session", "say"] and ready == {"events": 2}
+    assert [kind for kind, _ in before] == ["session", "say"] and ready["events"] == 2
+    assert abs(ready["now"] - time.time()) < 5 and len(ready["page"]) == 12
     until(lambda: canvas("status")["viewers"] == 1)
     canvas.live.emit("say", text="two")
     assert stream.until("say")[0]["text"] == "two"
@@ -260,6 +263,28 @@ def test_the_stream_replays_and_continues(canvas, until):
     assert again.until("ready")[1] == [("say", last.rpartition("-")[0] + "-2")]
     again.close()
     until(lambda: canvas("status")["viewers"] == 0, 3)
+
+
+def test_the_stream_tells_what_the_agent_is_doing(canvas):
+    stream = Stream(canvas.url)
+    assert stream.until("presence")[0] == {"listening": False, "busy": None}
+    with canvas.live.busy("verify"):
+        assert stream.until("presence")[0]["busy"] == "verify"
+    assert stream.until("presence")[0]["busy"] is None
+    waiting = canvas.start("notes", "--wait", 1)
+    assert stream.until("presence")[0]["listening"] is True
+    assert stream.until("presence")[0]["listening"] is False
+    waiting.communicate(timeout=20)
+    stream.close()
+
+
+def test_the_agent_learns_that_publishing_on_the_canvas_failed(canvas, http, until):
+    """The person cannot repair the design, and the agent would not notice."""
+    canvas.design("def build(d):\n    raise ValueError('The lid is too thin')\n")
+    assert http(canvas.url + "build", {"by": "canvas"}).json == {"ok": True}
+    (note,) = until(lambda: canvas.events("note"), 60)
+    assert note["kind"] == "build" and canvas("status")["openNotes"] == 1
+    assert "They pressed Publish on the canvas. It failed: " in canvas("notes")["notes"][0]["text"]
 
 
 def test_clearing_the_canvas_reloads_open_pages(canvas):
@@ -288,6 +313,16 @@ def test_a_taken_port_is_reported(make_desk):
     first, second = make_desk("one"), make_desk("two")
     port = urlsplit(first("open", "--no-browser")["canvas"]).port
     assert "could not start" in second("open", "--no-browser", "--port", port, fails=True)
+
+
+def test_it_starts_without_looking_up_names(monkeypatch):
+    """Python does that for the address of every web server, which takes over ten seconds on some Macs."""
+    from open3dbuilds.server import Server
+
+    monkeypatch.setattr(socket, "getfqdn", lambda *_: pytest.fail("looked up a name"))
+    server = Server(("127.0.0.1", 0), BaseHTTPRequestHandler)
+    server.server_close()
+    assert server.server_name == "127.0.0.1" and server.server_port > 0
 
 
 def test_it_ends_with_the_project(canvas, until):

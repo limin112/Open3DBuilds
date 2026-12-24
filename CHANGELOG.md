@@ -1,5 +1,14 @@
 # Changes
 
+## 0.1.2, 25 December 2026
+
+- The canvas says what the agent is doing, with a clock: at the top and above the box for notes. Agents name their work with `step --next` or `doing`. Before, the page only said "Waiting for the next step" while they were thinking.
+- When someone presses "Publish" and it fails, the agent gets a note about it.
+- `step` reports a part whose surface is not closed, and warns about motions and steps that would stop `build`. Before, such a part also escaped the search for overlaps without a word.
+- Fixed: `build` refused some parts with rounded shapes that meet at a shallow angle.
+- Fixed: on Macs with slow name lookups, the canvas could not start.
+- An open canvas loads the new page after an update of the skill.
+
 ## 0.1.1, 24 December 2026
 
 - Fixed: a translucent part, such as the phone on a stand, flickered where it touches another part.

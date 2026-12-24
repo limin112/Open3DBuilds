@@ -113,6 +113,47 @@ def test_the_limits_of_all_parameters_can_be_tried(desk):
     assert limits["limits"]["failed"] == [] and limits["limits"]["warned"][0]["set"] == "long=600"
 
 
+def test_a_surface_with_gaps_is_an_error(desk):
+    """The build refuses it, and until then its overlaps would go unnoticed."""
+    bow = "cq.Workplane().polyline([(0, 0), (20, 0), (0, 10), (20, 10)]).close().extrude(4)"
+    desk.design(HEAD + f"    d.part('block', cq.Workplane().box(9, 9, 9))\n    d.part('bow', {bow})\n")
+    for command in ("try", "step"):
+        answer = desk(command, fails=True)
+        assert (answer["error"]["code"], answer["error"]["line"]) == ("open", 7), command
+        assert "bow: the surface of this part is not closed" in answer["error"]["message"]
+        assert answer["parts"] == {"new": ["block"]}
+
+
+def test_a_step_names_what_would_stop_the_build(desk):
+    wheel = "    d.part('wheel', cq.Workplane().cylinder(4, 10))\n"
+    desk.design(HEAD + wheel + "    d.drive('Turn', 90, loop=True)\n    d.move('wheel', degrees=90)\n")
+    (warning,) = desk("step")["warnings"]
+    assert warning.startswith("build would stop here: wheel: a loop has to end where it began")
+    assert "ends at 90°" in desk("build", fails=True)
+    desk.design(HEAD + wheel + "    d.step('Put the lid on.', 'lid')\n")
+    assert "build would stop here: Unknown part in step: lid" in desk("step")["warnings"]
+
+
+def test_a_collapsed_triangle_does_not_stop_the_build(monkeypatch, tmp_path):
+    """Where two faces almost meet, corners of a triangle can fall together."""
+    from open3dbuilds import geometry, mesher
+    from open3dbuilds.design import Design
+
+    real = mesher.triangles
+
+    def triangles(*args):
+        corners, patch = real(*args)
+        thin = corners[:1].copy()
+        thin[0, 1] = thin[0, 0]
+        return np.concatenate((corners, thin)), np.append(patch, 0)
+
+    monkeypatch.setattr(mesher, "triangles", triangles)
+    d = Design(tmp_path, {})
+    d.part("box", cq.Workplane().box(9, 9, 9))
+    geometry.prepare(d)
+    assert d.parts["box"].mesh.is_watertight and d.parts["box"].mesh.volume == pytest.approx(729)
+
+
 def test_a_failed_chamfer_names_the_sliver(desk):
     desk.design(
         HEAD

@@ -120,6 +120,8 @@ Settings for special cases: `d.view = [0.86, -1.35, 1.05]` is the first directio
 | The radius is too large … | `fillet` or `chamfer` larger than half the shortest edge or wall. Round before you cut small features, select fewer edges |
 | One selected edge is only … | A sliver, for example a cut that ends 0.2 mm before an edge. Move the cut, or select edges without it, for example `.edges(">Z and |Y")` |
 | exactly one solid … found 2 | A union that does not touch, or a cut that splits the part. Let bodies overlap by a small amount |
+| the surface of this part is not closed | An outline that crosses itself, or two bodies that meet only along an edge. `build` would refuse it, and overlaps could not be found |
+| build would stop here: … (a warning) | A loop that does not end where it began, a step or motion for a part that does not exist |
 | No pending wires | `extrude` without a closed outline. End `polyline` with `.close()` |
 | This chain has no solid yet | `cut`, `hole` or `fillet` before anything was extruded |
 | outside *low* – *high* | A stored value no longer fits the limits. Widen them or use `step --set` |

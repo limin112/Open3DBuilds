@@ -47,7 +47,7 @@ cp -R Open3DBuilds/skills/open3dbuilds ~/.agents/skills/
 
 > 把 bracket.step 改成用 M5 螺丝的版本，再加长 10 mm。
 
-画布会自动打开。随时可以批注，智能体在下一步读取。
+画布会自动打开，顶部写着智能体正在做什么。随时可以批注，智能体在下一步读取。
 
 ![在拨柄上批注](docs/images/note.zh.png)
 

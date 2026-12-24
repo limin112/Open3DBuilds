@@ -43,6 +43,8 @@ Without any way to a browser, send a replay file.
 - "Publish" runs the same `build` as you do. `status` shows the last version.
 - Play the build, step back in the timeline, hide parts, play the motion, switch to the plates, open the studio.
 
+The line at the top, and the same line above the box for notes, says what you are doing: what you named with `--next` or `doing`, the command that is running, the note you are working on, or that you wait for notes. After five minutes without any command it says so. Then the person cannot know whether you are still there, so name long work with `doing` from time to time.
+
 `open` again on the same project keeps the address and everything on it. `open --fresh` clears the canvas and keeps `design.py` and all versions. `--lang zh` or `--lang en` sets the language of the interface. `close` ends the server. It also ends by itself two hours after the last use. Several projects can be open at once, each has its own address.
 
 ## Pictures
@@ -68,6 +70,7 @@ One HTML file that plays the whole build and then lets people turn the model, wi
 | "The canvas server could not start" | The sandbox forbids it, see above. Or the port is taken, leave out `--port` |
 | The browser does not open | Give the person the address from `open` |
 | "This browser cannot show 3D" | Hardware acceleration is off, or the browser is old |
+| The person sees "The agent has left" | `notes --wait` ended without a note. Any other command shows that you are back |
 | "Another run is still working" | The person moved a parameter or published. Wait a moment and repeat |
 | "The CAD kernel crashed" | The last operation was too much for the geometry kernel. Undo it and find a simpler way |
 | `look` gets no answer | The tab was closed. Run `open` again |

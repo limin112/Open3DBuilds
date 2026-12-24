@@ -305,6 +305,75 @@ def test_old_requests_for_a_picture_are_left_alone(desk, visit):
     assert later.evaluate(sent) == 0
 
 
+def test_the_page_says_what_the_agent_does(desk, visit):
+    """It thinks far longer than it builds. Without a word, the page looks as if it had stopped."""
+    page = visit(desk("open", "--no-browser", "--title", "Wall hook")["canvas"])
+
+    def told(text, *more):
+        for part in (text, *more):
+            page.locator("#state", has_text=part).wait_for()
+
+    told("Making a plan")
+    desk("plan", "--part", "plate=Plate")
+    told("Designing the first part")
+    desk.design(plate())
+    desk("step", "--next", "Designing the hook")
+    idle(page)
+    told("Designing the hook")
+    assert "Designing the hook" in page.locator("#now").inner_text()
+    clock = "document.querySelector('#state time').textContent"
+    page.wait_for_function(f"(before) => {clock} !== before", arg=page.evaluate(clock))
+
+    # Commands that draw nothing are named as well.
+    trial = desk.start("try", "--limits")
+    told("Designing the hook", "Trying something")
+    trial.communicate(timeout=60)
+    page.locator("#state", has_text="Trying something").wait_for(state="detached")
+    desk("look")
+    told("Designing the hook", "Checking a picture")
+
+    page.evaluate("send('Rounder', { id: 'plate', point: [0, 0, 4], normal: [0, 0, 1] })")
+    page.locator("#pins button").wait_for()
+    desk("notes")
+    told("Working on your note: Rounder")
+    desk("reply", "n1", "Radius now 6 mm")
+    told("Preparing the next step")
+    desk("doing", "Looking up the head of an M4 screw")
+    told("Looking up the head of an M4 screw")
+
+    # No news for a long time. The page does not pretend to know more than that.
+    page.evaluate("state.sign -= 400")
+    told("No sign of the agent for 6 min")
+    waiting = desk.start("notes", "--wait", 2)
+    told("The agent is waiting for your notes")
+    waiting.communicate(timeout=20)
+    told("The agent has left", "Tell the agent where you talk to it")
+    desk("say", "Back again")
+    told("Looking up the head of an M4 screw")
+
+
+def test_a_failed_publish_goes_to_the_agent(desk, visit):
+    page = visit(desk("open", "--no-browser", "--title", "Wall hook")["canvas"])
+    desk.design(plate("    d.step('Put the lid on.', 'lid')\n"))
+    desk("step")
+    idle(page)
+    page.locator('[data-act="build"]').click()
+    page.locator("#feed .bubble", has_text="Publishing failed").wait_for(timeout=60000)
+    page.locator("#state", has_text="Publishing failed").wait_for()
+    assert "Unknown part in step: lid" in desk("notes")["notes"][0]["text"]
+    page.locator("#state", has_text="Repairing it").wait_for()
+
+
+def test_an_open_page_follows_an_update_of_the_skill(desk, visit):
+    page = visit(desk("open", "--no-browser", "--title", "Wall hook")["canvas"])
+    page.wait_for_function("() => state.page.length === 12")
+    page.evaluate("() => { state.page = 'older'; window.stale = true }")
+    desk("close")
+    desk("open", "--no-browser")
+    page.wait_for_function("() => !window.stale && started && state.page.length === 12")
+    visit.problems.clear()  # the browser reports the lost connection
+
+
 def test_come_back_later(desk, visit):
     """A reload and a restart of the server lose nothing."""
     address = desk("open", "--no-browser", "--title", "Wall hook")["canvas"]

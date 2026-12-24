@@ -4,6 +4,7 @@ It shows what is in PROJECT/.live and writes the person's feedback back into it.
 can start are this skill's own step and build commands for this project.
 """
 
+import hashlib
 import json
 import math
 import os
@@ -12,6 +13,7 @@ import re
 import secrets
 import select
 import socket
+import socketserver
 import subprocess
 import sys
 import threading
@@ -52,6 +54,8 @@ class Canvas:
         self.clients = 0
         self.seen = time.time()
         self.closing = threading.Event()
+        files = [PAGE / "index.html", *ASSETS.values()]
+        self.page = hashlib.sha256(b"".join(p.read_bytes() for p in files)).hexdigest()[:12]
 
     def connected(self, change):
         with self.lock:
@@ -59,10 +63,14 @@ class Canvas:
             self.seen = time.time()
             write_private(self.live.root / "viewers.json", {"viewers": self.clients, "pid": os.getpid()})
 
-    def listening(self):
-        """Is an agent waiting for feedback right now?"""
+    def presence(self):
+        """Is an agent waiting for feedback right now, and which of its commands is running?"""
         waiting = read_json(self.live.root / "listening.json") or {}
-        return waiting.get("until", 0) > time.time() and running(waiting.get("pid"))
+        busy = read_json(self.live.root / "busy.json") or {}
+        return {
+            "listening": waiting.get("until", 0) > time.time() and running(waiting.get("pid")),
+            "busy": busy.get("kind") if running(busy.get("pid")) else None,
+        }
 
     # Feedback --------------------------------------------------------------------------------
 
@@ -117,7 +125,14 @@ class Canvas:
                     break
                 values = {**values, **more}
             pairs = [f"--set={k}={v!r}" for k, v in values.items()]
-            self.run(kind, str(self.project), *pairs, "--by", "user")
+            done = self.run(kind, str(self.project), *pairs, "--by", "user")
+            if kind == "build" and done.returncode:
+                # The person cannot repair the design. The agent can, but it would not notice.
+                problem = self.last("run.end").get("error", {}).get("message") or done.stderr.strip()
+                self.note(
+                    kind="build",
+                    text=f"They pressed Publish on the canvas. It failed: {problem[-2000:]}",
+                )
             with self.lock:
                 if self.jobs.empty():
                     remove(self.live.root / "pending")
@@ -294,11 +309,14 @@ def handler(canvas, token):
                                 send(line.decode("utf-8").strip(), key=f"{session}-{count}")
                             count += 1
                         if not ready:
-                            send(dumps({"events": count}), "ready")
+                            send(
+                                dumps({"events": count, "now": time.time(), "page": canvas.page}),
+                                "ready",
+                            )
                             ready = True
-                        now = canvas.listening()
+                        now = canvas.presence()
                         if now != presence:
-                            send(dumps({"listening": now}), "presence")
+                            send(dumps(now), "presence")
                             presence = now
                         if time.monotonic() - beat > 10:
                             self.wfile.write(b": still here\n\n")
@@ -426,6 +444,11 @@ def history(published):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"  # on Windows, two programs could then use the same port
+
+    def server_bind(self):
+        """HTTPServer also looks up the name of its address. On some Macs that takes over ten seconds."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def serve(project, port=0):

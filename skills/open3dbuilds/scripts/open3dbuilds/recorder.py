@@ -10,10 +10,10 @@ import itertools
 import time
 
 import cadquery as cq
-import manifold3d as md
 import numpy as np
 
 from . import mesher
+from .geometry import as_manifold
 from .live import dumps, read_json, write_private
 from .trace import Stage, condense, history
 
@@ -45,11 +45,18 @@ def signature(stage):
 
 def body(display):
     """A solid for boolean work, or None when the surface is not closed."""
-    points, faces = display.shell()
-    result = md.Manifold(
-        md.Mesh(np.ascontiguousarray(points, np.float32), np.ascontiguousarray(faces, np.uint32))
-    )
-    return None if result.status() != md.Error.NoError or result.is_empty() else result
+    try:
+        return as_manifold(*display.shell())
+    except ValueError:
+        return None
+
+
+def closed(part, shown):
+    """The solid of a finished part. With gaps in its surface it could be neither checked nor printed."""
+    solid = body(shown)
+    if solid is None or (isinstance(part.shape, cq.Shape) and not part.shape.isValid()):
+        raise ValueError(f"{part.id}: the surface of this part is not closed")
+    return solid
 
 
 def overlay(solid):
@@ -65,11 +72,10 @@ def overlay(solid):
     )
 
 
-def facts(part, shown, solid):
+def facts(part, shown):
     return {
         "bounds": [shown.points.min(axis=0).tolist(), shown.points.max(axis=0).tolist()],
         "volume": part.shape.Volume() if isinstance(part.shape, cq.Shape) else float(part.shape.volume),
-        "closed": solid is not None,
     }
 
 
@@ -127,20 +133,22 @@ class Recorder:
                 if old["look"] != look:
                     self.live.emit("part", id=part.id, status="done", **look)
                 return
-        self.live.emit("part", id=part.id, status="building", **look)
         if old and shared < len(old["stages"]):
             frames, last = [Stage("edit", part.shape)], self.load(old["mesh"])
         else:
             frames = condense(stages[shared:], STAGES)
             last = self.display(stages[shared - 1], part) if shared else None
+        whole = self.display(frames[-1], part)
+        end = closed(part, whole)
+        self.live.emit("part", id=part.id, status="building", **look)
         solid = body(last) if last else None
         name = None
         for i, stage in enumerate(frames, 1):
             if i < len(frames) and time.monotonic() > self.late:
                 continue
-            shown = self.display(stage, part)
+            shown = whole if stage is frames[-1] else self.display(stage, part)
             name = self.store(shown)
-            fresh, extra = body(shown), {}
+            fresh, extra = end if shown is whole else body(shown), {}
             if solid and fresh:
                 for key, change in (("removed", solid - fresh), ("added", fresh - solid)):
                     ghost = overlay(change)
@@ -151,9 +159,9 @@ class Recorder:
             )
             solid = fresh
         self.shapes[part.id] = solid
-        self.now[part.id] = {"stages": keys, "mesh": name, "look": look, **facts(part, shown, solid)}
+        self.now[part.id] = {"stages": keys, "mesh": name, "look": look, **facts(part, whole)}
         self.news["changed" if old else "new"].append(part.id)
-        size = np.ptp(shown.points, axis=0)
+        size = np.ptp(whole.points, axis=0)
         self.live.emit(
             "part",
             id=part.id,
@@ -292,13 +300,13 @@ class Trial(Recorder):
         key = signature(last)
         if key not in self.cache:
             shown = self.display(last, part)
-            self.cache[key] = shown, body(shown)
+            self.cache[key] = shown, closed(part, shown)
         shown, self.shapes[part.id] = self.cache[key]
         self.now[part.id] = {
             "stages": [key],
             "mesh": key,
             "look": {"process": part.process},
-            **facts(part, shown, self.shapes[part.id]),
+            **facts(part, shown),
         }
         old = self.before.get(part.id)
         change = "new" if not old else "same" if old["stages"][-1] == key else "changed"

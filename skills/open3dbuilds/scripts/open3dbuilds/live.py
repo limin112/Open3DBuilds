@@ -200,10 +200,8 @@ class Live:
 
     def wait(self, seconds):
         """Block until someone writes on the canvas. The canvas shows that the agent is listening."""
-        file = self.root / "listening.json"
         deadline = time.time() + seconds
-        write_private(file, {"pid": os.getpid(), "until": deadline})
-        try:
+        with marked(self.root / "listening.json", until=deadline):
             size = -1
             while time.time() < deadline and self.active:
                 now = self.log.stat().st_size
@@ -215,9 +213,15 @@ class Live:
                         return self.collect()
                 time.sleep(0.3)
             return []
-        finally:
-            if (read_json(file) or {}).get("pid") == os.getpid():
-                remove(file)
+
+    @contextmanager
+    def busy(self, kind):
+        """Let the canvas tell that a command runs which draws nothing there."""
+        if not self.active:
+            yield
+            return
+        with marked(self.root / "busy.json", kind=kind):
+            yield
 
     # One design run at a time ---------------------------------------------------------------
 
@@ -248,6 +252,17 @@ class Live:
         wait = 45 if by == "agent" else 900
         with locked(self.root / "run.lock", wait, "Another run is still working on this project"):
             yield
+
+
+@contextmanager
+def marked(path, **data):
+    """A small file that says what this process does at the moment. It is gone afterwards."""
+    write_private(path, {"pid": os.getpid(), **data})
+    try:
+        yield
+    finally:
+        if (read_json(path) or {}).get("pid") == os.getpid():
+            remove(path)
 
 
 @contextmanager

@@ -19,6 +19,7 @@ import sys
 import time
 import urllib.request
 import webbrowser
+from contextlib import nullcontext
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -298,6 +299,7 @@ def parse(argv):
 
     c = command("step", "Run design.py and show what changed. Returns sizes, checks and new notes")
     c.add_argument("--say", metavar="TEXT", help="One line for the person watching")
+    c.add_argument("--next", metavar="TEXT", help="What you do after this step. The canvas shows it")
     c.add_argument("--set", action="append", default=[], metavar="KEY=NUMBER", help="Change a parameter")
     c.add_argument("--by", default="agent", help=argparse.SUPPRESS)
 
@@ -308,6 +310,9 @@ def parse(argv):
     )
 
     c = command("say", "Write one line to the person watching")
+    c.add_argument("text")
+
+    c = command("doing", "Name what you are doing now. The canvas shows it until the next step")
     c.add_argument("text")
 
     c = command("notes", "Read new notes from the canvas")
@@ -376,7 +381,8 @@ def direct(name, rest):
             raise ValueError(problem["message"])
         respond(live, result, by)
         return 0
-    done = engine([name, *rest], project, body)
+    with live.busy(name) if live else nullcontext():
+        done = engine([name, *rest], project, body)
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
     return done.returncode
@@ -420,12 +426,13 @@ def main(argv):
     if args.command == "try":
         live.let_through()
         options = [f"--set={pair}" for pair in args.set] + ["--limits"] * args.limits
-        result, problem = ask(live, "try", options)
+        with live.busy("try"):
+            result, problem = ask(live, "try", options)
         result = result if isinstance(result, dict) else {"ok": False, "error": problem}
         notes = live.collect()
         show({**result, **({"notes": notes} if notes else {})})
         return 0 if result.get("ok") else 1
-    if args.command in ("plan", "step", "say") and not live.active:
+    if args.command in ("plan", "step", "say", "doing") and not live.active:
         live.create()  # The canvas can be opened later and then shows everything so far.
     if not live.active:
         raise ValueError("This project has no canvas yet. Run open first")
@@ -448,8 +455,8 @@ def main(argv):
         live.emit("plan", **{k: v for k, v in data.items() if v is not None})
         respond(live, {"planned": len(parts)})
         return 0
-    if args.command == "say":
-        live.emit("say", text=args.text[:2000])
+    if args.command in ("say", "doing"):
+        live.emit(args.command, text=args.text[:2000])
         respond(live, {})
         return 0
     if args.command == "step":
@@ -457,6 +464,8 @@ def main(argv):
             live.emit("say", text=args.say[:2000])
         result, problem = tracked(live, "step", [f"--set={pair}" for pair in args.set], args.by)
         result = result if isinstance(result, dict) else {"ok": False, "error": problem}
+        if args.next and result.get("ok"):
+            live.emit("doing", text=args.next[:2000])
         respond(live, result, args.by)
         return 0 if result.get("ok") else 1
     if args.command == "notes":
@@ -493,7 +502,11 @@ def main(argv):
             "lastRun": {k: last[k] for k in ("ok", "seconds", "error") if k in last} if last else None,
             "unreadNotes": len(live.inbox()),
             "openNotes": len(
-                [n for n in live.inbox(everything=True) if n["status"] != "done" and n["kind"] == "note"]
+                [
+                    n
+                    for n in live.inbox(everything=True)
+                    if n["status"] != "done" and n["kind"] != "param"
+                ]
             ),
         }
     )

@@ -90,6 +90,16 @@ def test_waiting_gives_up(live):
     assert live.wait(0.4) == [] and not (live.root / "listening.json").exists()
 
 
+def test_a_command_that_draws_nothing_is_marked_while_it_runs(live, tmp_path):
+    before = sorted(live.root.iterdir())
+    with live.busy("try"):
+        mark = json.loads((live.root / "busy.json").read_text())
+        assert mark == {"pid": os.getpid(), "kind": "try"}
+    assert sorted(live.root.iterdir()) == before
+    with Live(tmp_path / "elsewhere").busy("try"):
+        assert not (tmp_path / "elsewhere").exists(), "without a canvas there is nobody to tell"
+
+
 def test_a_killed_run_is_closed(live):
     gone = subprocess.Popen([sys.executable, "-c", ""])
     gone.wait()

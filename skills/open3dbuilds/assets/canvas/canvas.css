@@ -128,35 +128,123 @@ h1 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#state {
+#state,
+#now {
+  --tone: var(--muted);
+  --ground: var(--wash);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 3px 11px;
-  border-radius: 20px;
-  background: var(--wash);
-  color: var(--muted);
-  font-size: 12.5px;
+  gap: 12px;
+  min-width: 0;
+  color: var(--tone);
+  background: var(--ground);
+}
+#state {
+  height: 36px;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 0 16px;
+  border-radius: 18px;
+  font-size: 14px;
   white-space: nowrap;
 }
-#state i {
-  width: 7px;
-  height: 7px;
+#now {
+  padding: 9px 16px;
+  border-top: 1px solid var(--line);
+}
+#state p {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+#state b,
+#state span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The detail gives way first. Shrinking both would cut the words of the more important one as well. */
+#state b {
+  flex: none;
+  max-width: calc(100% - 22px); /* the sign and the gap */
+}
+#state span {
+  font-size: 12.5px;
+}
+#now p {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 0 9px;
+}
+#now b {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+#now span {
+  grid-column: 2;
+  font-size: 12px;
+}
+#state b,
+#now b {
+  font-weight: 600;
+}
+#state span,
+#now span,
+#state time,
+#now time {
+  color: var(--muted);
+}
+#state time,
+#now time {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+#state time:empty,
+#now time:empty {
+  display: none;
+}
+#state i,
+#now i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px;
   border-radius: 50%;
   background: currentColor;
 }
+#now i {
+  margin: 6px 3px;
+}
 #state.busy,
+#now.busy,
 #state.ear,
+#now.ear,
 #state.ok {
-  background: var(--mint);
-  color: var(--jade);
+  --tone: var(--jade);
+  --ground: var(--mint);
 }
 #state.bad {
-  background: var(--blush);
-  color: var(--rust);
+  --tone: var(--rust);
+  --ground: var(--blush);
 }
 #state.busy i,
-#state.ear i {
+#now.busy i {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #b3cfc8;
+  border-top-color: var(--jade);
+  margin: 0;
+  background: none;
+  animation: turn 0.8s linear infinite;
+}
+#now.busy i {
+  margin: 3px 0;
+}
+#state.ear i,
+#now.ear i {
   animation: pulse 1.3s ease-in-out infinite;
 }
 @keyframes pulse {
@@ -827,20 +915,41 @@ input[type='range'] {
   display: none;
 }
 
+/* The line above the box for notes still has the detail. */
+@media (max-width: 1240px) {
+  #state span {
+    display: none;
+  }
+}
 @media (max-width: 1080px) {
+  .brand b {
+    display: none;
+  }
+  #title {
+    flex: none;
+    max-width: 170px;
+  }
   main {
     grid-template-columns: 216px minmax(0, 1fr) 268px;
   }
 }
 @media (max-width: 860px) {
+  body {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
   body > header {
-    gap: 10px;
-    padding: 0 10px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 9px 10px;
   }
   .brand,
   #actions button:not(.quiet) svg + span,
   #title {
     display: none;
+  }
+  #state {
+    flex: 1 1 230px;
+    margin: 0;
   }
   main {
     display: block;

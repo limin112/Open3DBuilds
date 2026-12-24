@@ -47,7 +47,7 @@ Tell your agent what you need. Real dimensions and the name of your printer help
 
 > Turn bracket.step into a version for M5 screws, and make it 10 mm longer.
 
-The canvas opens on its own. Write notes at any time. The agent reads them at its next step.
+The canvas opens on its own, and a line at the top says what the agent is doing. Write notes at any time. The agent reads them at its next step.
 
 ![A note on the crank knob](docs/images/note.png)
 
