@@ -70,6 +70,7 @@ One HTML file that plays the whole build and then lets people turn the model, wi
 | "The canvas server could not start" | The sandbox forbids it, see above. Or the port is taken, leave out `--port` |
 | The browser does not open | Give the person the address from `open` |
 | "This browser cannot show 3D" | Hardware acceleration is off, or the browser is old |
+| No shadows and rough edges | The browser has no graphics card to use, as in virtual machines and over remote desktops. The canvas then draws a simpler picture, so that it stays quick |
 | The person sees "The agent has left" | `notes --wait` ended without a note. Any other command shows that you are back |
 | "Another run is still working" | The person moved a parameter or published. Wait a moment and repeat |
 | "The CAD kernel crashed" | The last operation was too much for the geometry kernel. Undo it and find a simpler way |

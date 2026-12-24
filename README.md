@@ -5,7 +5,7 @@
 
 ![A gear pair is built step by step on the canvas, then a note on the knob makes it taller](docs/images/demo.gif)
 
-<p align="center">Video: <a href="docs/video/usage-30s.zh-en.mp4">30 seconds, English and Chinese captions</a> · <a href="docs/video/usage.zh.mp4">97 seconds, Chinese captions</a></p>
+<p align="center">Video to download: <a href="docs/video/usage-30s.zh-en.mp4?raw=true">30 seconds, English and Chinese captions</a> · <a href="docs/video/usage.zh.mp4?raw=true">97 seconds, Chinese captions</a></p>
 
 Open3DBuilds is a skill for coding agents such as Claude Code and Codex. You describe something you want to 3D print. The agent writes a parametric CAD model, and a canvas in your browser shows every operation while it works: a plate grows, a hole is drilled, an edge is rounded.
 

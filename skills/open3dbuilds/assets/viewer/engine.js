@@ -1,4 +1,19 @@
 // Everything the pages use from three.js, cannon-es and fflate. tools/bundle.mjs turns it into viewer.min.js.
+
+/**
+ * Does the processor have to draw, because the browser cannot use a graphics card? That happens in virtual
+ * machines and over remote desktops. Shadows and smooth edges then take most of the time, and clicks wait.
+ */
+export function drawsWithoutCard() {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return false;
+  let name = gl.getParameter(gl.RENDERER);
+  const real = name === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info');
+  if (real) name = gl.getParameter(real.UNMASKED_RENDERER_WEBGL);
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return /swiftshader|llvmpipe|softpipe|basic render/i.test(name);
+}
+
 export {
   Scene,
   OrthographicCamera,

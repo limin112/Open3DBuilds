@@ -53,6 +53,7 @@ def test_links(page):
         if re.match(r"(https?|mailto):", target):
             continue
         name, _, part = target.partition("#")
+        name = name.replace("?raw=true", "")  # GitHub then sends the file instead of a page about it
         path = (page.parent / name).resolve() if name else page
         assert path.exists(), f"{page.name} links to {target}"
         if part:

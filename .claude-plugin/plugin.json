@@ -1,6 +1,6 @@
 {
   "name": "open3dbuilds",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Design parts for 3D printing with your agent and watch them being built, step by step, on a live canvas.",
   "author": { "name": "The Open3DBuilds contributors" },
   "homepage": "https://github.com/limin112/Open3DBuilds",

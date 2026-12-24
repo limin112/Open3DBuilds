@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.3, 25 December 2026
+
+- Without a graphics card, as in virtual machines and over remote desktops, the canvas and the Studio page draw a simpler picture without shadows. It appears almost three times as fast, and clicks no longer wait for seconds.
+- The videos in the README can be downloaded with one click. GitHub does not show them.
+
 ## 0.1.2, 25 December 2026
 
 - The canvas says what the agent is doing, with a clock: at the top and above the box for notes. Agents name their work with `step --next` or `doing`. Before, the page only said "Waiting for the next step" while they were thinking.

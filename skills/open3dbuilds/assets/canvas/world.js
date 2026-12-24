@@ -83,9 +83,10 @@ class World {
     this.selected = null;
     this.onframe = () => {};
     this.onlook = () => {};
-    this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const plain = T.drawsWithoutCard();
+    this.renderer = new T.WebGLRenderer({ canvas, antialias: !plain, alpha: true });
     this.renderer.outputColorSpace = T.SRGBColorSpace;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !plain;
     this.renderer.shadowMap.type = T.VSMShadowMap;
     this.renderer.localClippingEnabled = true;
     this.scene = new T.Scene();

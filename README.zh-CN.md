@@ -5,7 +5,7 @@
 
 ![画布上一步步建成一对齿轮，随后在拨柄上批注，拨柄变高](docs/images/demo.zh.gif)
 
-<p align="center">使用视频：<a href="docs/video/usage-30s.zh-en.mp4">30 秒，中英字幕</a> · <a href="docs/video/usage.zh.mp4">97 秒，中文字幕</a></p>
+<p align="center">使用视频（点击下载）：<a href="docs/video/usage-30s.zh-en.mp4?raw=true">30 秒，中英字幕</a> · <a href="docs/video/usage.zh.mp4?raw=true">97 秒，中文字幕</a></p>
 
 Open3DBuilds 是给 Claude Code、Codex 等编程智能体用的技能。你说想打印什么，智能体写出参数化 CAD 模型，浏览器里的画布同步显示每一步操作：板子长出来，孔打穿，边倒圆。
 

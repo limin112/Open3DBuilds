@@ -236,9 +236,10 @@ $('hint').textContent = L(
   '拖动旋转　滚轮缩放　右键平移',
   'Drag to rotate　Scroll to zoom　Right-drag to pan',
 );
+const plain = T.drawsWithoutCard();
 function makeRenderer() {
   try {
-    return new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    return new T.WebGLRenderer({ canvas, antialias: !plain, alpha: true, preserveDrawingBuffer: true });
   } catch (err) {
     $('failure').hidden = false;
     $('failure').textContent = L(
@@ -252,7 +253,7 @@ const renderer = makeRenderer(),
   scene = new T.Scene(),
   camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, span * 60);
 renderer.outputColorSpace = T.SRGBColorSpace;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !plain;
 renderer.shadowMap.type = T.VSMShadowMap;
 renderer.localClippingEnabled = true;
 camera.up.set(0, 0, 1);

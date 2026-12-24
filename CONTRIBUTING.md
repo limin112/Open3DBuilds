@@ -34,7 +34,7 @@ uv pip install --python "$PY" -r tests/requirements.txt
 "$PY" -m pytest -n 6 tests
 ```
 
-All tests together take about one and a half minutes. They work in temporary folders and never start a slicer. After `playwright install firefox webkit`, `TEST_BROWSER=webkit` or `TEST_BROWSER=firefox` runs `tests/test_browser.py` in another browser. `tests/test_docs.py` runs every example in the documentation, so keep examples complete.
+All tests together take about one and a half minutes. They work in temporary folders and never start a slicer. After `playwright install firefox webkit`, `TEST_BROWSER=webkit` or `TEST_BROWSER=firefox` runs `tests/test_browser.py` in another browser. `TEST_GPU=none` lets the processor draw, as on GitHub. `tests/test_docs.py` runs every example in the documentation, so keep examples complete.
 
 Format the code before you commit:
 

@@ -1,6 +1,7 @@
 """The canvas as the person sees it. Real commands, a real browser.
 
 TEST_BROWSER=firefox or webkit runs the same tests there, after playwright install firefox webkit.
+TEST_GPU=none lets the processor draw, as on the computers of GitHub. Everything then takes longer.
 """
 
 import json
@@ -20,8 +21,11 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 CJK = re.compile("[\u3400-\u9fff]")
 BROWSER = os.environ.get("TEST_BROWSER", "chromium")
-GPU = {"darwin": ["--use-angle=metal", "--enable-gpu"]}.get(
-    sys.platform, ["--enable-unsafe-swiftshader"]
+PLAIN = BROWSER == "chromium" and (sys.platform != "darwin" or os.environ.get("TEST_GPU") == "none")
+GPU = (
+    ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+    if PLAIN
+    else ["--use-angle=metal", "--enable-gpu"]
 )
 
 
@@ -68,7 +72,7 @@ def visit(browser):
         size = {"width": 1280, "height": 800}
         options = {"viewport": size, "accept_downloads": True, "locale": "en-US", **options}
         context = browser.new_context(**options)
-        context.set_default_timeout(15000)
+        context.set_default_timeout(45000 if PLAIN else 15000)
         contexts.append(context)
         if script:
             context.add_init_script(script)
@@ -498,6 +502,17 @@ def test_the_studio_file_works_alone(desk, visit, size):
     assert page.locator("#back").is_hidden()
     page.locator("#language").click()
     page.locator('[data-act="tab:make"]', has_text="制作").wait_for()
+
+
+def test_without_a_graphics_card_the_picture_is_simpler(desk, visit):
+    """Shadows and smooth edges would take most of the processor's time, and clicks would have to wait."""
+    look = "(r) => [r.shadowMap.enabled, r.getContext().getContextAttributes().antialias]"
+    page = visit(desk("open", "--no-browser")["canvas"])
+    assert page.evaluate(f"({look})(world.renderer)") == [not PLAIN] * 2
+    desk.design(plate())
+    desk("build")
+    page = visit((desk.folder / "index.html").as_uri())
+    assert page.evaluate(f"({look})(renderer)") == [not PLAIN] * 2
 
 
 def test_a_browser_without_3d_says_so(desk, visit):
